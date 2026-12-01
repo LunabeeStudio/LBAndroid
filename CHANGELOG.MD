@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres    
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-01
+
+```
+Synchronization Core 2.2.1
+Synchronization Events 2.2.1
+Synchronization Core-Datastore 2.2.1
+Synchronization Core-Room 2.2.1
+Synchronization Parse-Ktor-Room 2.2.1
+Synchronization Parse-Room 2.2.1
+Synchronization Remote 2.2.1
+bom 4.21.1
+```
+
+- Fix a crash on some Android 11 builds, where `ConnectivityManager.registerDefaultNetworkCallback` throws
+  `SecurityException: Package android does not belong to <uid>`. `LBConnectivityManager.observeNetworkStates` now catches
+  it: the flow emits the current state once and no update after, instead of failing. This killed the app from
+  `LBNetworkEventListener` and from the `LBParseLiveQueryManager` reconnection, whose scopes have no exception handler
+
 ## 2026-11-25
 
 ```
