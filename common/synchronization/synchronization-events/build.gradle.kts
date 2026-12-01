@@ -26,6 +26,9 @@ kotlin {
     android {
         namespace = "studio.lunabee.synchronization.events"
         minSdk = AndroidConfig.SynchronizationMinSdk
+
+        withHostTest {
+        }
     }
 
     sourceSets {
@@ -45,6 +48,16 @@ kotlin {
 
             implementation(projects.loggerKermit)
             implementation(projects.synchronizationCore)
+        }
+
+        getByName("androidHostTest").dependencies {
+            implementation(project.dependencies.platform(libs.junitJupiterBom))
+
+            implementation(libs.junit4)
+            runtimeOnly(libs.junitVintageEngine)
+            implementation(libs.kotlinTest)
+            implementation(libs.kotlinxCoroutinesTest)
+            implementation(libs.robolectric)
         }
     }
 }
