@@ -16,12 +16,17 @@
 
 package studio.lunabee.synchronization.connectivity
 
+import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,29 +35,53 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowConnectivityManager
+import org.robolectric.shadows.ShadowNetwork
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], shadows = [LBConnectivityManagerTest.RefusingConnectivityManager::class])
+@Config(sdk = [30], shadows = [LBConnectivityManagerTest.SystemContextConnectivityManager::class])
 class LBConnectivityManagerTest {
 
-    @Test
-    fun observeNetworkStates_keeps_the_initial_state_when_the_system_refuses_the_callback() = runTest {
-        val context = RuntimeEnvironment.getApplication()
-        val states = mutableListOf<NetworkState>()
+    private val context: Context = RuntimeEnvironment.getApplication()
+    private val disconnected = NetworkState(isConnected = false, connectionType = null)
+    private val connectedWithoutType = NetworkState(isConnected = true, connectionType = null)
 
+    @Before
+    fun setUp() {
+        SystemContextConnectivityManager.currentNetwork = null
+        SystemContextConnectivityManager.refusalMessage = SystemContextRefusal
+    }
+
+    @Test
+    fun getNetworkState_falls_back_to_the_active_network_when_the_system_refuses_capabilities() {
+        assertEquals(disconnected, LBConnectivityManager.getNetworkState(context))
+
+        SystemContextConnectivityManager.currentNetwork = ShadowNetwork.newInstance(1)
+
+        assertEquals(connectedWithoutType, LBConnectivityManager.getNetworkState(context))
+    }
+
+    @Test
+    fun observeNetworkStates_polls_the_active_network_when_the_system_refuses_the_callback() = runTest {
+        val states = mutableListOf<NetworkState>()
         val job = backgroundScope.launch { LBConnectivityManager.observeNetworkStates(context).toList(states) }
         runCurrent()
 
+        SystemContextConnectivityManager.currentNetwork = ShadowNetwork.newInstance(1)
+        advanceTimeBy(10.seconds)
+        runCurrent()
+
         assertTrue(job.isActive)
-        assertEquals(listOf(LBConnectivityManager.getNetworkState(context)), states)
+        assertEquals(listOf(disconnected, connectedWithoutType), states)
     }
 
     @Test
     fun observeNetworkStates_cancels_without_unregistering_a_refused_callback() = runTest {
-        val job = launch { LBConnectivityManager.observeNetworkStates(RuntimeEnvironment.getApplication()).collect {} }
+        val job = launch { LBConnectivityManager.observeNetworkStates(context).collect {} }
         runCurrent()
 
         job.cancel()
@@ -61,16 +90,49 @@ class LBConnectivityManagerTest {
         assertTrue(job.isCancelled)
     }
 
+    @Test
+    fun getNetworkState_still_throws_any_other_SecurityException() {
+        SystemContextConnectivityManager.currentNetwork = ShadowNetwork.newInstance(1)
+        SystemContextConnectivityManager.refusalMessage = "Package com.other.app does not belong to 10431"
+
+        assertFailsWith<SecurityException> { LBConnectivityManager.getNetworkState(context) }
+    }
+
+    @Test
+    @Config(sdk = [31])
+    fun getNetworkState_still_throws_the_refusal_from_Android_12() {
+        SystemContextConnectivityManager.currentNetwork = ShadowNetwork.newInstance(1)
+
+        assertFailsWith<SecurityException> { LBConnectivityManager.getNetworkState(context) }
+    }
+
+    /**
+     * A ConnectivityManager built from the system context, as on Android 11: every call that sends the package name
+     * is refused, getActiveNetwork still works.
+     */
     @Implements(ConnectivityManager::class)
-    class RefusingConnectivityManager : ShadowConnectivityManager() {
+    class SystemContextConnectivityManager : ShadowConnectivityManager() {
         @Implementation
-        override fun registerDefaultNetworkCallback(networkCallback: ConnectivityManager.NetworkCallback) {
-            throw SecurityException("Package android does not belong to 10431")
-        }
+        override fun getActiveNetwork(): Network? = currentNetwork
 
         @Implementation
-        override fun unregisterNetworkCallback(networkCallback: ConnectivityManager.NetworkCallback) {
+        override fun getNetworkCapabilities(network: Network?): NetworkCapabilities = throw SecurityException(refusalMessage)
+
+        @Implementation
+        override fun registerDefaultNetworkCallback(networkCallback: ConnectivityManager.NetworkCallback): Unit =
+            throw SecurityException(refusalMessage)
+
+        @Implementation
+        override fun unregisterNetworkCallback(networkCallback: ConnectivityManager.NetworkCallback): Unit =
             throw IllegalArgumentException("NetworkCallback was not registered")
+
+        companion object {
+            var currentNetwork: Network? = null
+            var refusalMessage: String = SystemContextRefusal
         }
+    }
+
+    private companion object {
+        const val SystemContextRefusal: String = "Package android does not belong to 10431"
     }
 }
