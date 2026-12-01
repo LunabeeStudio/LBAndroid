@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import studio.lunabee.synchronization.networkLogger
 import studio.lunabee.synchronization.connectivity.LBConnectivityManager.getNetworkState
 import studio.lunabee.synchronization.connectivity.LBConnectivityManager.observeNetworkStates
 
@@ -53,7 +54,7 @@ object LBConnectivityManager {
      * Cold [Flow] emitting the [NetworkState] on every connectivity change (and once on collection with
      * the current state). Backed by a [ConnectivityManager.NetworkCallback] registered for the
      * INTERNET-capable default network and unregistered on cancellation. Consecutive duplicates are
-     * dropped.
+     * dropped. If the system refuses the callback, the flow emits the current state once and stays silent.
      */
     fun observeNetworkStates(context: Context): Flow<NetworkState> {
         val connectivityManager = context.getSystemService(ConnectivityManager::class.java)
@@ -80,12 +81,30 @@ object LBConnectivityManager {
                 }
 
                 trySend(getNetworkState(context))
-                // Track the default network: registerDefaultNetworkCallback reliably fires onLost when the last
-                // network drops (e.g. airplane mode), which a NetworkRequest-scoped callback may miss.
-                connectivityManager.registerDefaultNetworkCallback(callback)
-                awaitClose { connectivityManager.unregisterNetworkCallback(callback) }
+                val isRegistered = registerDefaultNetworkCallback(connectivityManager, callback)
+                awaitClose {
+                    if (isRegistered) connectivityManager.unregisterNetworkCallback(callback)
+                }
             }.distinctUntilChanged()
         }
+    }
+
+    /**
+     * Track the default network: registerDefaultNetworkCallback reliably fires onLost when the last network drops
+     * (e.g. airplane mode), which a NetworkRequest-scoped callback may miss.
+     *
+     * Some Android 11 builds refuse the registration with a SecurityException ("Package android does not belong to
+     * <uid>"). The flow then keeps the initial state and never emits again, instead of crashing its collector.
+     */
+    private fun registerDefaultNetworkCallback(
+        connectivityManager: ConnectivityManager,
+        callback: ConnectivityManager.NetworkCallback,
+    ): Boolean = try {
+        connectivityManager.registerDefaultNetworkCallback(callback)
+        true
+    } catch (e: SecurityException) {
+        networkLogger.w("Cannot observe network changes, the system refused the default network callback", e)
+        false
     }
 
     private fun NetworkCapabilities?.toNetworkState(): NetworkState {
