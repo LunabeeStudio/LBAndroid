@@ -8,6 +8,31 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## 2026-12-02
 
 ```
+Logger Kermit 4.11.0
+Core 4.12.0
+Ktor 4.11.0
+Synchronization Core 2.3.0
+Synchronization Events 2.3.0
+Synchronization Core-Datastore 2.3.0
+Synchronization Core-Room 2.3.0
+Synchronization Parse-Ktor-Room 2.3.0
+Synchronization Parse-Room 2.3.0
+Synchronization Remote 2.3.0
+bom 4.23.0
+```
+
+- Add a `wasmJs` target (browser and Node.js) to `logger-kermit`, `core`, `ktor-core`, `ktor-json`, `ktor-kermit`,
+  `synchronization-core` and `synchronization-remote`, so they can be used from Kotlin/Wasm apps such as Compose for Web
+- `synchronization-core`: the default sync scope runs on `Dispatchers.Default` on Wasm, which has no `Dispatchers.IO`. It
+  still runs on `Dispatchers.IO` on JVM and iOS
+- `ktor-core`: `LBKtorExceptionHandler` maps the Kotlin/Wasm fetch error `Fail to fetch` (offline, DNS, CORS) to
+  `LBKtorException.IO`, like an `IOException` on other platforms
+- The other synchronization modules only move to the new version, they have no `wasmJs` target
+- New `demo-wasm` app showing logging, an HTTP request and a synchronization run in the browser
+
+## 2026-12-02
+
+```
 Feedback UI 1.1.0
 Monitoring UI 4.11.0
 bom 4.22.0

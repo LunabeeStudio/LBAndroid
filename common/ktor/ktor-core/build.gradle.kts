@@ -29,10 +29,19 @@ kotlin {
     linuxX64()
     mingwX64()
 
+    lunabeeWasmJs()
+
     sourceSets {
         commonMain.dependencies {
             api(libs.ktorClientCore)
             implementation(libs.ktorLogging)
+        }
+        commonTest.dependencies {
+            implementation(project.dependencies.platform(libs.kotlinxCoroutinesBom))
+
+            implementation(libs.kotlinTest)
+            implementation(libs.kotlinxCoroutinesTest)
+            implementation(libs.ktorClientMock)
         }
     }
 }

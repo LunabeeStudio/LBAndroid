@@ -17,11 +17,11 @@ All under `common/synchronization/`. Every module's `*_VERSION` aliases `SYNCHRO
 
 | Module (path) | Platform | Role |
 |---|---|---|
-| `synchronization-core` | KMP: JVM + iOS, **no Android** | Engine: operator, groups, managers, `SyncRunner`, `RequestCoalescer`, cursor-store interface |
+| `synchronization-core` | KMP: JVM + iOS + wasmJs, **no Android** | Engine: operator, groups, managers, `SyncRunner`, `RequestCoalescer`, cursor-store interface |
 | `synchronization-events` | KMP: Android + iOS | `LBNetworkEventListener`, `LBAppForegroundEventListener` (platform triggers) |
 | `synchronization-core-datastore` | KMP: Android + iOS + JVM | DataStore cursor backend (keeps legacy file `com.lunabee.lbsynchronization`) |
 | `synchronization-core-room` | KMP: Android + iOS (Room/KSP) | Room cursor backend (standalone DB, `sync_timestamp` table) |
-| `synchronization-remote` | KMP: JVM + iOS, no Android | Backend-agnostic final managers over two small data-source interfaces |
+| `synchronization-remote` | KMP: JVM + iOS + wasmJs, no Android | Backend-agnostic final managers over two small data-source interfaces |
 | `synchronization-core-room` (contract) | ↑ | Also holds `LBRoomSyncModel` + `LBRoomSyncDao` (`roomsyncmanager` package, moved from parse-room in 2.2.0, FQN unchanged) |
 | `synchronization-parse-ktor-room` | KMP: Android + iOS | Parse↔Room on `parse-ktor` (#373), no Parse SDK: `LBParseRoomClass` → `synchronization-remote` managers. Supersedes parse-room |
 | `synchronization-parse-room` | KMP: Android + iOS (managers + LiveQuery in `androidMain` only; iOS gets `commonMain` contract) | Legacy Parse SDK ↔ Room managers + LiveQuery client. Superseded, kept until consumers moved; `api(core-room)` for contract |
@@ -45,7 +45,7 @@ Android-target modules use `minSdk 24` (`AndroidConfig.SynchronizationMinSdk`, f
 
 1. Startup: `LBSyncStorage.install(backend)` → register groups → `registerEventListeners(...)` → `loadAllStatuses()` (else `NeverSync`).
 2. Request (`sync*` / event / LiveQuery): re-entrancy check → `cancelPendingRetry()` on targets → mark targets `PendingSync` → take operator `Mutex` → run groups/managers.
-3. Manager: `SyncRunner.run { runPipeline() }` launched in manager's detached scope (default `CoroutineScope(SupervisorJob() + Dispatchers.IO)`).
+3. Manager: `SyncRunner.run { runPipeline() }` launched in manager's detached scope (default `CoroutineScope(SupervisorJob() + defaultSyncDispatcher)`: internal expect/actual, `Dispatchers.IO` on JVM/native, `Dispatchers.Default` on wasm — coroutines wasm klib has no `IO`). Wasm app has no Room/DataStore → brings own `SyncTimestampLocalDataSource`, uses `synchronization-remote` managers.
 4. Download reads cursor → pages `fetchRequest` → `updateData` → `saveSyncDates(max updatedAt, now)`. Upload `objectToBeUploaded` → push.
 5. Results aggregate: one failure as-is, several in `LBSyncAggregateException`.
 

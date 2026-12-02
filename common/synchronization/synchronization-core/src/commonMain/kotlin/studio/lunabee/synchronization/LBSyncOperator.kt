@@ -17,6 +17,7 @@
 package studio.lunabee.synchronization
 
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -390,13 +391,14 @@ object LBSyncOperator {
 
     internal suspend fun triggerRefresh(
         data: LBSyncRefreshEventData,
+        scope: CoroutineScope = defaultSyncScope,
     ) {
         if (shouldRefresh(data = data)) {
             val availableGroups = groupsForEvent(data.type)
             // Marked before the launch, so a status observer sees the pending run at event time rather
             // than one dispatch later. Nothing restores it: this run is detached, it outlives no caller.
             markPending(managers = availableGroups.flatMap { it.syncManagers })
-            defaultSyncScope.launch {
+            scope.launch {
                 availableGroups.forEach { it.cancelPendingRetries() }
                 withRunLock(managers = availableGroups.flatMap { it.syncManagers }) { runGroupsSequentially(availableGroups) }
             }
