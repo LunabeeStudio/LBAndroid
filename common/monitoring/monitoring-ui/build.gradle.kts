@@ -29,6 +29,7 @@ kotlin {
 
     android {
         namespace = "studio.lunabee.monitoring.ui"
+        minSdk = AndroidConfig.ComposeMultiplatformMinSdk
         experimentalProperties["android.experimental.kmp.enableAndroidResources"] = true
     }
 

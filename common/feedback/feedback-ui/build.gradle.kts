@@ -27,6 +27,7 @@ version = AndroidConfig.FEEDBACK_UI_VERSION
 kotlin {
     android {
         namespace = "studio.lunabee.feedback.ui"
+        minSdk = AndroidConfig.ComposeMultiplatformMinSdk
         experimentalProperties["android.experimental.kmp.enableAndroidResources"] = true
 
         withHostTest {

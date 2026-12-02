@@ -51,6 +51,9 @@ object AndroidConfig {
     /** The synchronization modules rely on API 24 network callbacks (`registerDefaultNetworkCallback`). */
     const val SynchronizationMinSdk: Int = 24
 
+    /** The Compose Multiplatform UI modules (`feedback-ui`, `monitoring-ui`) require API 24 since Compose Multiplatform 1.13. */
+    const val ComposeMultiplatformMinSdk: Int = 24
+
     // ⚠️ Match module name in UPPER_CASE ('-' -> '_')
     const val LBCCORE_VERSION: String = "1.14.0"
     const val LBCFOUNDATION_VERSION: String = "1.12.0"
@@ -85,16 +88,16 @@ object AndroidConfig {
     const val LOADING_VERSION: String = "4.10.1"
     const val FEEDBACK_CORE_VERSION: String = "1.0.0"
     const val FEEDBACK_PLANE_VERSION: String = FEEDBACK_CORE_VERSION
-    const val FEEDBACK_UI_VERSION: String = FEEDBACK_CORE_VERSION
+    const val FEEDBACK_UI_VERSION: String = "1.1.0"
     const val MIGRATION_CORE_VERSION: String = "1.0.0"
     const val MIGRATION_DATASTORE_VERSION: String = MIGRATION_CORE_VERSION
-    const val PLATFORM_VERSION: String = "4.21.1"
+    const val PLATFORM_VERSION: String = "4.22.0"
     const val EXTENSIONS_ANDROID_VERSION: String = "4.9.0"
     const val MONITORING_CORE_VERSION: String = "4.10.0"
     const val MONITORING_KTOR_VERSION: String = MONITORING_CORE_VERSION
     const val MONITORING_OKHTTP_VERSION: String = MONITORING_CORE_VERSION
     const val MONITORING_ROOM_VERSION: String = MONITORING_CORE_VERSION
-    const val MONITORING_UI_VERSION: String = MONITORING_CORE_VERSION
+    const val MONITORING_UI_VERSION: String = "4.11.0"
     const val SYNCHRONIZATION_CORE_VERSION: String = "2.2.1"
     const val SYNCHRONIZATION_EVENTS_VERSION: String = SYNCHRONIZATION_CORE_VERSION
     const val SYNCHRONIZATION_CORE_DATASTORE_VERSION: String = SYNCHRONIZATION_CORE_VERSION

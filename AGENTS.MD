@@ -17,7 +17,7 @@ Per-module versions live as `LBC*_VERSION` / `*_VERSION` constants in `buildSrc/
 
 ## Build configuration
 
-- **JDK 21**, Kotlin `2.3.x`, AGP `9.x`, `compileSdk 37`, `minSdk 23` (defined in `BuildConfigs.kt` and `AndroidConfig.kt`).
+- **JDK 21**, Kotlin `2.3.x`, AGP `9.x`, `compileSdk 37`, `minSdk 23` (`24` for synchronization and the Compose Multiplatform UI modules; defined in `BuildConfigs.kt` and `AndroidConfig.kt`).
 - Version catalog: `gradle/libs.versions.toml`.
 - Two convention-plugin containers (both are used — don't merge):
     - `buildSrc/` — precompiled script plugins: `lunabee.android-library-conventions`, `lunabee.android-compose-library-conventions`, `lunabee.kmp-library-conventions`, `lunabee.kmp-android-library-conventions`, `lunabee.kmp-jvm-library-conventions`, `lunabee.java-library-conventions`.
