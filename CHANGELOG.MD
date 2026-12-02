@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres    
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-02
+
+```
+Feedback UI 1.1.0
+Monitoring UI 4.11.0
+bom 4.22.0
+```
+
+- **break:** `feedback-ui` and `monitoring-ui` now declare `minSdk 24` (was 23), as required by Compose Multiplatform
+  1.13. Consumers on `minSdk 23` must raise it or override the library's `minSdk` in their manifest merger
+- Update Compose Multiplatform to 1.13.0 and JetBrains Material3 to 1.13.0 (based on Material3 1.5.0)
+
 ## 2026-12-01
 
 ```
