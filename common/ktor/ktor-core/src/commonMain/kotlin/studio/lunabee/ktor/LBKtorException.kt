@@ -56,14 +56,16 @@ class LBKtorExceptionHandler private constructor(
         }
 
         override fun install(plugin: LBKtorExceptionHandler, scope: HttpClient) {
-            // When the request is execute. Only catch [IOException] here. If you have a serialization exception when the request is
-            // sent, this is a development error, so we let the error be thrown.
+            // When the request is execute. Only catch [IOException] and the wasm fetch error here. If you have a serialization
+            // exception when the request is sent, this is a development error, so we let the error be thrown.
             scope.plugin(HttpSend).intercept { request ->
                 try {
                     execute(request)
                 } catch (e: IOException) {
                     // i.e response reading failed (i.e no internet, no hostname...)
                     throw plugin.mapErr(LBKtorException.IO(cause = e))
+                } catch (e: Error) {
+                    throw if (e.isFetchNetworkError()) plugin.mapErr(LBKtorException.IO(cause = e)) else e
                 }
             }
 
@@ -82,7 +84,7 @@ class LBKtorExceptionHandler private constructor(
                 // Check cause that might be wrapped before the exception itself.
                 // This block is called even if HttpSend throw an exception, and the initial error might have been wrapped
                 // by the caller.
-                when (exception.cause ?: exception) {
+                when (val cause = exception.cause ?: exception) {
                     is CancellationException,
                     is kotlin.coroutines.cancellation.CancellationException,
                     is LBKtorException,
@@ -95,7 +97,13 @@ class LBKtorExceptionHandler private constructor(
 
                     is IOException -> throw plugin.mapErr(LBKtorException.IO(cause = exception))
 
-                    else -> throw plugin.mapErr(LBKtorException.Unexpected(cause = exception))
+                    else -> throw plugin.mapErr(
+                        if (exception.isFetchNetworkError() || cause.isFetchNetworkError()) {
+                            LBKtorException.IO(cause = exception)
+                        } else {
+                            LBKtorException.Unexpected(cause = exception)
+                        },
+                    )
                 }
             }
 
