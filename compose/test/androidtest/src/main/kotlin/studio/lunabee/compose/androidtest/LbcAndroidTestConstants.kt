@@ -36,11 +36,6 @@ object LbcAndroidTestConstants {
     const val ErrorSuffix: String = "_ERROR"
 
     /**
-     * Suffix for any failure at the end of test
-     */
-    const val FailureSuffix: String = "_FAILURE"
-
-    /**
      * Suffix when root capture fallback to whole screen (due to many roots)
      */
     const val ManyRootsSuffix: String = "_MANY_ROOTS"
