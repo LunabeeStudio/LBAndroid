@@ -1,6 +1,6 @@
 ---
 issue: LBA-4
-phase:
+phase: validated
 type: improvement
 wiki: [[compose-ui]]
 note: Depends on Renovate PR #402 (Compose BOM 2026.09.00 → 2026.11.01). Code only after it merges. #402 is not a Plane card, so no board relation.
@@ -37,21 +37,43 @@ Source: Plane card LBA-4 (idea from https://developer.android.com/blog/posts/jet
 
 ## Acceptance criteria
 
-- [ ] `LbcComposeTest` builds against Compose UI test 1.13 (BOM `2026.11.01`) with no `onFailure` function and no `try/catch` in either `invoke` overload.
-- [ ] `LbcComposeTest` exposes open `failurePolicy: TestFailurePolicy` (default: screenshot and UI hierarchy captures `Enabled`, handlers = `failureHandlers`) and open `failureHandlers: List<TestFailureHandler>` (default empty), both with KDoc. The KDoc of `failurePolicy` says that runner args cannot override the explicit `Enabled`.
-- [ ] Both `invoke` overloads take `config: ComposeUiTestConfig` (default `ComposeUiTestConfig(failurePolicy = failurePolicy)`) instead of `effectContext`, and pass it to `runComposeUiTest` / `runAndroidComposeUiTest`. The class KDoc example is updated.
-- [ ] `LbcAndroidTestConstants.FailureSuffix` no longer exists.
-- [ ] A new instrumented test in `demo-compose/src/androidTest` subclasses `LbcComposeTest`, overrides `failureHandlers` with a handler that records its `FailureContext`, runs `invoke { … }` with a block that fails, and catches the error with `assertFails`. It asserts that the handler was called once, that `context.error` is the thrown error, and that `context.artifacts` holds one `FailureArtifact.Type.Screenshot` and one `FailureArtifact.Type.UiHierarchy`. It passes on an emulator.
-- [ ] A second case in the same test class, a subclass whose `failurePolicy` sets both capture modes to `Disabled`, sees a handler call with an empty `artifacts` list.
-- [ ] `PrintRuleDemoTest` still passes unchanged.
-- [ ] The Robolectric result (artifacts produced or not) is recorded in `## Implementation`. The matching outcome of decision 7 is in the code: a kept JVM test, or the device-only note in the KDoc.
-- [ ] `LBCANDROIDTEST_VERSION` is `1.16.0`. `CHANGELOG.MD` has a new release block listing `Lbcandroidtest 1.16.0` and the bom, with `**break:**` lines for the removed `onFailure`, the removed `FailureSuffix` and `effectContext` → `config` in `invoke`, plus a line for the native failure captures and handlers.
-- [ ] `./gradlew detekt` passes.
+- [x] `LbcComposeTest` builds against Compose UI test 1.13 (BOM `2026.11.01`) with no `onFailure` function and no `try/catch` in either `invoke` overload.
+- [x] `LbcComposeTest` exposes open `failurePolicy: TestFailurePolicy` (default: screenshot and UI hierarchy captures `Enabled`, handlers = `failureHandlers`) and open `failureHandlers: List<TestFailureHandler>` (default empty), both with KDoc. The KDoc of `failurePolicy` says that runner args cannot override the explicit `Enabled`.
+- [x] Both `invoke` overloads take `config: ComposeUiTestConfig` (default `ComposeUiTestConfig(failurePolicy = failurePolicy)`) instead of `effectContext`, and pass it to `runComposeUiTest` / `runAndroidComposeUiTest`. The class KDoc example is updated.
+- [x] `LbcAndroidTestConstants.FailureSuffix` no longer exists.
+- [x] A new instrumented test in `demo-compose/src/androidTest` subclasses `LbcComposeTest`, overrides `failureHandlers` with a handler that records its `FailureContext`, runs `invoke { … }` with a block that fails, and catches the error with `assertFails`. It asserts that the handler was called once, that `context.error` is the thrown error, and that `context.artifacts` holds one `FailureArtifact.Type.Screenshot` and one `FailureArtifact.Type.UiHierarchy`. It passes on an emulator.
+- [x] A second case in the same test class, a subclass whose `failurePolicy` sets both capture modes to `Disabled`, sees a handler call with an empty `artifacts` list.
+- [x] `PrintRuleDemoTest` still passes unchanged.
+- [x] The Robolectric result (artifacts produced or not) is recorded in `## Implementation`. The matching outcome of decision 7 is in the code: a kept JVM test, or the device-only note in the KDoc.
+- [x] `LBCANDROIDTEST_VERSION` is `1.16.0`. `CHANGELOG.MD` has a new release block listing `Lbcandroidtest 1.16.0` and the bom, with `**break:**` lines for the removed `onFailure`, the removed `FailureSuffix` and `effectContext` → `config` in `invoke`, plus a line for the native failure captures and handlers.
+- [x] `./gradlew detekt` passes.
 
 ## Implementation
 
+Autopilot round, 2026-12-02. One implementer, three bricks.
+
+- `LbcComposeTest.kt`: `onFailure` and the `try/catch` are removed. New open `failurePolicy` (a getter, so a subclass override of `failureHandlers` is read) and open `failureHandlers`, both with KDoc. Both `invoke` overloads take `config: ComposeUiTestConfig = ComposeUiTestConfig(failurePolicy = failurePolicy)`.
+- Compose UI test 1.13 has no `ComposeUiTestConfig` overload on the legacy `runComposeUiTest` / `runAndroidComposeUiTest`. The config overloads only exist in `androidx.compose.ui.test.v2`, so `invoke` now calls the v2 functions. They use `StandardTestDispatcher` instead of `UnconfinedTestDispatcher`. A coroutine launched from the test body is queued until the next synchronization. `performClick` and `setContent` still synchronize before they return (checked on an emulator). The `**break:**` line and the `@param config` KDoc give the fix: `waitForIdle()`, or `ComposeUiTestConfig(effectContext = UnconfinedTestDispatcher(), failurePolicy = failurePolicy)`.
+- No opt-in is needed: the failure policy types and the v2 functions are stable.
+- `LbcAndroidTestConstants.FailureSuffix` is removed.
+- `demo-compose/src/androidTest/.../FailurePolicyDemoTest.kt`: one case with the default policy, one case with both captures `Disabled`.
+- Robolectric check (decision 7): under Robolectric only the UI hierarchy is captured, not the screenshot. The JVM test was dropped, and the `failurePolicy` KDoc says the captures are fully available on a device or an emulator only.
+- `LBCANDROIDTEST_VERSION` 1.16.0, bom 4.23.0 (4.22.0 is already released), new `CHANGELOG.MD` block.
+- Build: `:compose:androidtest:assemble` ✅, `:demo-compose:assembleDebugAndroidTest` ✅, `./gradlew detekt` ✅. No new warning.
+
 ## Review
 
+### validation (autopilot)
+
+LENSES: style ✓ · elegance ✓ · structure ✓ · correctness ✓ · concurrency ✓ (kotlin-concurrency-reviewer)
+
+- Round 1: 1 🟡 minor [concurrency], `CHANGELOG.MD`: the `effectContext` → `config` break did not say what changes for consumers. Fixed: migration hint in `CHANGELOG.MD` and in the `@param config` KDoc of both `invoke`. Its example (a launch from `performClick` or `setContent` stays queued) was withdrawn: an emulator probe showed both calls synchronize first.
+- Round 2: clean.
+- Tools: detekt ✅.
+
 ## Verification
+
+- Connected tests on an emulator (berth lease): `PrintRuleDemoTest` (2 tests, unchanged) ✅, `FailurePolicyDemoTest.default_policy_captures_screenshot_and_ui_hierarchy_on_failure_test` ✅, `FailurePolicyDemoTest.disabled_captures_produce_no_artifacts_on_failure_test` ✅.
+- `connected_android_test_additional_output` holds one `_screenshot.png` and one `_ui.txt`, both from the default policy case.
 
 ## Feedback
