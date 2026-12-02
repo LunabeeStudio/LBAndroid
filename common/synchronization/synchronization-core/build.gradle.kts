@@ -23,6 +23,8 @@ description = "Lunabee Studio synchronization engine (storage-agnostic core)"
 version = AndroidConfig.SYNCHRONIZATION_CORE_VERSION
 
 kotlin {
+    lunabeeWasmJs()
+
     sourceSets {
         all {
             languageSettings.optIn("kotlin.time.ExperimentalTime")

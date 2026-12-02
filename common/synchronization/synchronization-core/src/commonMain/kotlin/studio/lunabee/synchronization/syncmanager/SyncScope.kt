@@ -17,16 +17,14 @@
 package studio.lunabee.synchronization.syncmanager
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 
 /**
  * Shared, library-owned [CoroutineScope] every sync manager built with the no-store constructor runs
  * in: receiver-triggered syncs and automatic retries fire independently of any caller scope. A
- * [SupervisorJob] keeps one failing sync from tearing the others down, and [Dispatchers.IO] fits the
- * I/O-bound work.
+ * [SupervisorJob] keeps one failing sync from tearing the others down, and [defaultSyncDispatcher] (IO, or Default on
+ * Wasm) fits the I/O-bound work.
  *
  * The operator reuses this same scope for receiver-triggered launches.
  */
-internal val defaultSyncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+internal val defaultSyncScope: CoroutineScope = CoroutineScope(SupervisorJob() + defaultSyncDispatcher)

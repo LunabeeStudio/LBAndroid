@@ -105,7 +105,7 @@ class RefreshEventTest {
         // triggerRefresh sets PendingSync synchronously on every matched manager before launching the sync
         // detached. The actual pipeline only advances when the test scheduler does, so until then PendingSync
         // is the latest recorded transition.
-        LBSyncOperator.triggerRefresh(LBSyncRefreshEventData.AppForeground(isForeground = true))
+        LBSyncOperator.triggerRefresh(LBSyncRefreshEventData.AppForeground(isForeground = true), scope = backgroundScope)
 
         assertTrue(
             LBSyncProcessStatus.PendingSync in recorded,

@@ -23,6 +23,8 @@ description = "Backend-agnostic remote synchronization managers for the Lunabee 
 version = AndroidConfig.SYNCHRONIZATION_REMOTE_VERSION
 
 kotlin {
+    lunabeeWasmJs()
+
     sourceSets {
         all {
             languageSettings.optIn("kotlin.time.ExperimentalTime")
