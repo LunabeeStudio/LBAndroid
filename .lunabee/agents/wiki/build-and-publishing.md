@@ -16,7 +16,7 @@ Related: [[architecture]] · [[common-libraries]] · [[presenter]] · [[synchron
 
 | Container | Plugins | Classpath |
 |---|---|---|
-| `buildSrc/` | `lunabee.android-library-conventions`, `lunabee.android-compose-library-conventions`, `lunabee.kmp-library-conventions`, `lunabee.kmp-android-library-conventions`, `lunabee.kmp-jvm-library-conventions`, `lunabee.java-library-conventions`; plus `AndroidConfig`, `BuildConfigs`, `EnvConfig`, `SetAllSnapshotVersionTask` | AGP, Kotlin, Compose compiler plugin, SKIE |
+| `buildSrc/` | `lunabee.android-library-conventions`, `lunabee.android-compose-library-conventions`, `lunabee.kmp-library-conventions`, `lunabee.kmp-android-library-conventions`, `lunabee.kmp-jvm-library-conventions`, `lunabee.java-library-conventions`; plus `AndroidConfig`, `BuildConfigs`, `EnvConfig`, `SetAllSnapshotVersionTask`, `KotlinMultiplatformExtension.lunabeeWasmJs()` | AGP, Kotlin, Compose compiler plugin, SKIE |
 | `build-logic/` (`includeBuild`) | `lunabee.library-publish-conventions` | Dokka, JReleaser; reuses `../gradle/libs.versions.toml` |
 
 - Why two: publishing moved out of `buildSrc` into `build-logic` during AGP 9 migration (#234). Build-time plugins (`buildSrc`) and publication plugins (`build-logic`) keep separate classpaths. Don't merge.
@@ -27,9 +27,10 @@ Related: [[architecture]] · [[common-libraries]] · [[presenter]] · [[synchron
 
 - **android-library**: `compileSdk`/`minSdk`, JDK 21 toolchain, single `release` variant w/ sources jar, `kotlin-test-junit`, `allTests` (aggregated `TestReport`) / `cleanAllTests` tasks.
 - **android-compose-library**: android-library + Kotlin Compose compiler plugin.
-- **kmp-library**: Kotlin Multiplatform + SKIE; JDK 21 Kotlin toolchain (`jvmToolchain`) → `jvm` + KMP `android` bytecode = Java 21 whatever JDK runs Gradle (before #371 followed Gradle JDK: class file 70 on JDK 27); `iosArm64` + `iosSimulatorArm64` **static** frameworks named after project; JUnit platform; opt-ins `-Xexpect-actual-classes`, `ExperimentalTime`, `ExperimentalAtomicApi`. Extra targets (`jvm`, `macosArm64`, `linuxX64`, `mingwX64`) declared per module.
+- **kmp-library**: Kotlin Multiplatform + SKIE; JDK 21 Kotlin toolchain (`jvmToolchain`) → `jvm` + KMP `android` bytecode = Java 21 whatever JDK runs Gradle (before #371 followed Gradle JDK: class file 70 on JDK 27); `iosArm64` + `iosSimulatorArm64` **static** frameworks named after project; JUnit platform; opt-ins `-Xexpect-actual-classes`, `ExperimentalTime`, `ExperimentalAtomicApi`. Extra targets (`jvm`, `macosArm64`, `linuxX64`, `mingwX64`, `lunabeeWasmJs()`) declared per module.
 - **kmp-android-library**: kmp-library + `com.android.kotlin.multiplatform.library` (`android { }` target).
 - **kmp-jvm-library**: kmp-library + `jvm()`.
+- **`lunabeeWasmJs()`** (`buildSrc/src/main/kotlin/KotlinMultiplatformExtensionExt.kt`): `wasmJs { browser(); nodejs() }`, browser test task disabled (no headless Chrome on TeamCity) → tests run via `wasmJsNodeTest`. Kotlin downloads Node + Yarn: repos are `FAIL_ON_PROJECT_REPOS`, so `settings.gradle.kts` declares `exclusiveContent` ivy repos (`org.nodejs:node`, `com.yarnpkg:yarn`) and root `build.gradle.kts` nulls `downloadBaseUrl` of every project's wasm Node/Yarn spec. Binaryen (production `wasmJsBrowserDistribution`) not wired yet: same pattern if needed. `kotlin-js-store/wasm/yarn.lock` committed; dep change → `./gradlew kotlinWasmUpgradeYarnLock`.
 - **java-library**: `java-library`, JDK 21, sources jar (KSP processors, annotations, color utils, lint-check projects). No `maven-publish` itself; lint-check projects skip publish conventions.
 
 ## Per-module versions
@@ -61,7 +62,7 @@ Related: [[architecture]] · [[common-libraries]] · [[presenter]] · [[synchron
 - POM: Apache-2.0, Lunabee Studio org, GitHub `LunabeeStudio/LBAndroid` SCM.
 - Signing: in-memory PGP from Gradle properties `signingKey` / `signingPassword`, only when `signingKey` set.
 - Flow: `maven-publish` writes to local staging repo `build/staging-deploy`; JReleaser (`mavenCentral` deployer, `https://central.sonatype.com/api/v1/publisher`, `active = RELEASE`) uploads it w/ `mavenCentralUsername` / `mavenCentralPassword`. GitHub release/tag disabled. `verifyPom = false` (jreleaser.github.io#85).
-- **jreleaser#1746 workaround**: `applyMavenCentralRules = false` plus `artifactOverride { jar = false }` for `-iosarm64`, `-iossimulatorarm64`, `-macosarm64`, `-linuxx64`, `-mingwx64`. Native targets produce klibs only; adding new native target to any module → add its override here (#299 fixed exactly this for desktop targets).
+- **jreleaser#1746 workaround**: `applyMavenCentralRules = false` plus `artifactOverride { jar = false }` for `-iosarm64`, `-iossimulatorarm64`, `-macosarm64`, `-linuxx64`, `-mingwx64`, `-wasm-js`. Native and wasm targets produce klibs only; adding new native target to any module → add its override here (#299 fixed exactly this for desktop targets).
 - Android publications depend on `bundleReleaseAar`.
 - Root `build.gradle.kts` puts JReleaser plugin on buildscript classpath.
 - Consumers can resolve snapshots from `s01.oss.sonatype.org` (declared in `settings.gradle.kts`, documented in `README.md`).

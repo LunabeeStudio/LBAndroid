@@ -16,6 +16,7 @@ Convention plugin in each `build.gradle.kts` decides platform:
 | `lunabee.android-compose-library-conventions` | Android + Compose | `core-compose`, `loading-compose`, `loading-hilt`, `loading-koin` |
 
 - "KMP" modules ship **JVM** target (not Android target); Android apps consume JVM artifact.
+- `wasmJs` target (`lunabeeWasmJs()`, see [[build-and-publishing]]) on `logger-kermit`, `core`, `ktor-core`, `ktor-json`, `ktor-kermit` (+ `synchronization-core`, `synchronization-remote`). No `js(IR)` target.
 - Gradle paths flat: `common/loading/loading-core` is `:loading-core` → `projects.loadingCore` (see `addCommonModule` in `settings.gradle.kts`).
 - Versions shared per group in `buildSrc/src/main/kotlin/AndroidConfig.kt`: e.g. `CORE_VERSION` covers all three core modules, `LOADING_VERSION` all four loading modules, `KTOR_VERSION` all three ktor modules, `MONITORING_*_VERSION` all alias `MONITORING_CORE_VERSION`.
 
@@ -107,6 +108,7 @@ Purpose: opinionated Ktor `HttpClient` plugins (see `common/ktor/README.md`).
   - Any **non-2xx** response throws `ServerResponse` before body decoding (avoids misleading deserialization errors).
   - Cancellation exceptions and already-wrapped `LBKtorException`s rethrown untouched.
   - Only `IOException` caught on send; serialization error while *sending* = developer bug, propagates.
+  - Wasm: Ktor's fetch engine reports offline/DNS/CORS as `kotlin.Error("Fail to fetch")` (cause `JsError`), not `IOException`. Internal expect/actual `Throwable.isFetchNetworkError()` (`ThrowableExt.kt`, `false` on JVM/native) → mapped to `IO` on send and in response handler; any other `Error` rethrown untouched.
 - `LBKtorJson` (`ktor-json`): installs `ContentNegotiation` (kotlinx-json, lenient, ignore unknown keys, no explicit nulls by default) and `DefaultRequest` with JSON content type. `url` **mandatory** (`IllegalArgumentException` otherwise).
 - `LBKtorKermit` (`ktor-kermit`): Ktor `Logging` routed to `LBLogger` at debug level, `LogLevel.All` by default.
 

@@ -13,6 +13,7 @@ Related: [[build-and-publishing]] · [[presenter]] · [[synchronization]] · [[c
 | `common/bom` | Java-platform BOM, `studio.lunabee:bom`. |
 | `demo-compose/` | Android demo app consuming most modules. |
 | `demo-cli/` | Kotlin/Native CLI chronometer demo (macosArm64, linuxX64, mingwX64) using `:core`. |
+| `demo-wasm/` | Compose Multiplatform for Web demo (`wasmJs` browser executable): Log, HTTP, Sync buttons over `logger-kermit`, `ktor-*`, `synchronization-remote`. Unpublished. Run `./gradlew :demo-wasm:wasmJsBrowserDevelopmentRun`. |
 | `ios-demo/` + `libsIosDemo/` | KMP target building static `iosDemo` framework, consumed by `libsIosDemo` Xcode project. |
 | `buildSrc/`, `build-logic/` | Convention plugins — see [[build-and-publishing]]. |
 | `tools/` | One-off scripts (e.g. `presenter_migration_1.8.0.py`). |
@@ -26,7 +27,7 @@ Related: [[build-and-publishing]] · [[presenter]] · [[synchronization]] · [[c
 - `addModule(...)` direct for lint-check projects (not published alone, shipped via `lintPublish`):
   - `:loading-checks` at `common/loading/loading-compose/checks` → inside `loading-compose`.
   - `:synchronization-checks` at `common/synchronization/checks` → inside `synchronization-core-datastore` + `synchronization-core-room`.
-- Demos plain `include("demo-compose", "demo-cli", "ios-demo")`; `build-logic` is `includeBuild`.
+- Demos plain `include("demo-compose", "demo-cli", "demo-wasm", "ios-demo")`; `build-logic` is `includeBuild`.
 
 Consequences:
 - Type-safe accessors (`TYPESAFE_PROJECT_ACCESSORS`) read `projects.compose.uifieldCore` vs `projects.coreAndroid` — never string paths.
@@ -71,9 +72,11 @@ Move folder → published coordinate changes.
 
 ## Platform split (by convention plugin applied)
 
-- **KMP iOS + JVM + macOS/Linux/mingw**: `core`, `extension`, `logger-kermit`, `ktor-*`, `loading-core`, `migration-core`.
+- **KMP iOS + JVM + macOS/Linux/mingw + wasmJs**: `core`, `logger-kermit`, `ktor-*`.
+- **KMP iOS + JVM + macOS/Linux/mingw**: `extension`, `loading-core`, `migration-core`.
 - **KMP iOS + JVM + macOS/Linux**: `migration-datastore`.
-- **KMP iOS + JVM**: `monitoring-core`, `monitoring-ktor`, `test-core`, `synchronization-core`, `synchronization-remote`, `parse-ktor`, `parse-ktor-test`.
+- **KMP iOS + JVM + wasmJs**: `synchronization-core`, `synchronization-remote`.
+- **KMP iOS + JVM**: `monitoring-core`, `monitoring-ktor`, `test-core`, `parse-ktor`, `parse-ktor-test`.
 - **KMP iOS + Android + JVM**: `synchronization-core-datastore`.
 - **KMP iOS + Android**: `logger-kermit-crashlytics`, `monitoring-room`, `monitoring-ui`, `synchronization-{core-room,parse-room,parse-ktor-room,events}`, `feedback-{core,plane,ui,test}`.
 - **Android library**: `core-android`, `extension-android`, `monitoring-okhttp`, `test-room`, `uifield-form`, every Compose module (`compose/*`, `core-compose`, `loading-{compose,hilt,koin}`).
