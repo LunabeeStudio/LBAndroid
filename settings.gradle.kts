@@ -87,6 +87,7 @@ includeBuild("build-logic")
 include(
     "demo-compose",
     "demo-cli",
+    "demo-wasm",
     "ios-demo",
 )
 
