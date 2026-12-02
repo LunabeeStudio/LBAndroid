@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+import org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsEnvSpec
+import org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsPlugin
+import org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnPlugin
+import org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnRootEnvSpec
 import studio.lunabee.library.SetAllSnapshotVersionTask
 
 buildscript {
@@ -29,6 +33,15 @@ plugins {
 lbDetekt {
     val customConfig = File(project.rootProject.layout.projectDirectory.asFile, "/lunabee-detekt-config.yml")
     config.setFrom(files(lunabeeConfig, customConfig))
+}
+
+allprojects {
+    plugins.withType<WasmNodeJsPlugin> {
+        the<WasmNodeJsEnvSpec>().downloadBaseUrl = null
+    }
+    plugins.withType<WasmYarnPlugin> {
+        the<WasmYarnRootEnvSpec>().downloadBaseUrl = null
+    }
 }
 
 tasks.withType<dev.detekt.gradle.Detekt>().configureEach {

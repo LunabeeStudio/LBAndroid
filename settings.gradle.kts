@@ -46,6 +46,36 @@ dependencyResolutionManagement {
                 includeGroupByRegex("com\\.github\\.parse-community.*")
             }
         }
+        exclusiveContent {
+            forRepository {
+                ivy("https://nodejs.org/dist") {
+                    patternLayout {
+                        artifact("v[revision]/[artifact](-v[revision]-[classifier]).[ext]")
+                    }
+                    metadataSources {
+                        artifact()
+                    }
+                }
+            }
+            filter {
+                includeModule("org.nodejs", "node")
+            }
+        }
+        exclusiveContent {
+            forRepository {
+                ivy("https://github.com/yarnpkg/yarn/releases/download") {
+                    patternLayout {
+                        artifact("v[revision]/[artifact](-v[revision]).[ext]")
+                    }
+                    metadataSources {
+                        artifact()
+                    }
+                }
+            }
+            filter {
+                includeModule("com.yarnpkg", "yarn")
+            }
+        }
         mavenLocal()
     }
 }

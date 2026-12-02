@@ -29,6 +29,8 @@ kotlin {
     linuxX64()
     mingwX64()
 
+    lunabeeWasmJs()
+
     sourceSets {
         commonMain.dependencies {
             implementation(project.dependencies.platform(libs.kotlinxCoroutinesBom))

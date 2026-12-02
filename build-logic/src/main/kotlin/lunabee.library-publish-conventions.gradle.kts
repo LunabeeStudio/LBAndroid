@@ -83,6 +83,10 @@ jreleaser {
                         artifactId.set("${project.name.get()}-mingwx64")
                         this.jar = false
                     }
+                    artifactOverride {
+                        artifactId.set("${project.name.get()}-wasm-js")
+                        this.jar = false
+                    }
                 }
             }
         }
