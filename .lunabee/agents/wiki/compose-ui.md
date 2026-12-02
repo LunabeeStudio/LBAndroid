@@ -93,7 +93,7 @@ Workarounds for Glance limits (see `compose/glance/README.md`): `GlanceRoot` (ap
 
 ## test
 
-- `androidtest`: `LbcComposeTest` (base class running `ComposeUiTest` on `ComponentActivity`; prints whole-screen capture on failure via `LbcPrintRule`), `SemanticsMatcher.waitUntil…` helpers, `printToCacheDir`, `LbcPrintRule` (screenshots to internal/public storage), `LbcSaverRule` (state-restoration testing), `LbcResourcesHelper` / `LbcFolderResource` (copy test resources to device).
+- `androidtest`: `LbcComposeTest` (base class running v2 `runComposeUiTest` / `runAndroidComposeUiTest` → `StandardTestDispatcher`; `invoke(config: ComposeUiTestConfig)`; on failure native `TestFailurePolicy` captures screenshot + UI hierarchy into AndroidX test output (AGP pulls `build/outputs/connected_android_test_additional_output`), open `failurePolicy` (explicit `Enabled` → runner args can't disable) + open `failureHandlers`; Robolectric: UI hierarchy only, no screenshot), `SemanticsMatcher.waitUntil…` helpers, `printToCacheDir`, `LbcPrintRule` (screenshots to internal/public storage), `LbcSaverRule` (state-restoration testing), `LbcResourcesHelper` / `LbcFolderResource` (copy test resources to device).
 - `robolectrictest`: `LbcInjectComponentActivityRule` registers `ComponentActivity` in Robolectric's shadow package manager so Compose tests launch it under Robolectric.
 
 ## Demo — `demo-compose`
@@ -110,4 +110,4 @@ One menu-driven app (`MainScreen` lists `MenuSection`s, routes in `demo-compose/
 | `monitoring/` | Ktor plugins + monitoring UI ([[common-libraries]]) |
 | `feedback/` | feedback form / list, fake or Plane transport, `FLAG_SECURE` capture, notification + shake triggers ([[feedback]]) |
 
-`common/AppDemoTheme.kt` picks custom scheme, else Material You dynamic colors, else default light/dark. `demo-compose/src/androidTest` uses `compose:androidtest` (e.g. `PrintRuleDemoTest`). `compose:accessibility`, `uifield-form`, `robolectrictest` have no demo screen. Presenter and navigation demos: [[presenter]]; sync demo: [[synchronization]].
+`common/AppDemoTheme.kt` picks custom scheme, else Material You dynamic colors, else default light/dark. `demo-compose/src/androidTest` uses `compose:androidtest` (e.g. `PrintRuleDemoTest`, `FailurePolicyDemoTest`). `compose:accessibility`, `uifield-form`, `robolectrictest` have no demo screen. Presenter and navigation demos: [[presenter]]; sync demo: [[synchronization]].
