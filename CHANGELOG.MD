@@ -18,6 +18,7 @@ Synchronization Core-Room 2.3.0
 Synchronization Parse-Ktor-Room 2.3.0
 Synchronization Parse-Room 2.3.0
 Synchronization Remote 2.3.0
+Lbcandroidtest 1.16.0
 bom 4.23.0
 ```
 
@@ -29,6 +30,19 @@ bom 4.23.0
   `LBKtorException.IO`, like an `IOException` on other platforms
 - The other synchronization modules only move to the new version, they have no `wasmJs` target
 - New `demo-wasm` app showing logging, an HTTP request and a synchronization run in the browser
+- **break:** `LbcComposeTest.onFailure` is removed, together with the `try/catch` in both `invoke` overloads. The failure
+  screenshot and the semantics tree log are replaced by the native Compose UI test failure captures
+- **break:** `LbcAndroidTestConstants.FailureSuffix` is removed, nothing uses it anymore
+- **break:** both `LbcComposeTest.invoke` overloads take `config: ComposeUiTestConfig` instead of
+  `effectContext: CoroutineContext`, and run through the `androidx.compose.ui.test.v2` API (`StandardTestDispatcher`
+  instead of `UnconfinedTestDispatcher`). A coroutine launched from the test body, for example on a captured
+  `rememberCoroutineScope`, is now queued until the next synchronization (`waitForIdle()`, a finder, an assertion):
+  call `waitForIdle()` before checking its side effects, or pass
+  `config = ComposeUiTestConfig(effectContext = UnconfinedTestDispatcher(), failurePolicy = failurePolicy)` to keep the
+  eager dispatch
+- Capture the screenshot and the UI hierarchy of a failing test with the native Compose UI test failure policy, stored
+  in the AndroidX test output folder. `LbcComposeTest.failurePolicy` and `LbcComposeTest.failureHandlers` can be
+  overridden to turn a capture off or to run custom logic when a test fails
 
 ## 2026-12-02
 
