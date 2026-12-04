@@ -14,6 +14,12 @@ plus canceled. Claims are git refs refs/lb-claims/<key>/<phase> on the GitHub re
 card order. Sprint = a parent card labeled lb-sprint; milestone = a module;
 dependency = a "blocked by" relation. whackagent (rlatapy-luna/whackagent) runs its Plane board on this script.
 
+Shared board: several repositories on one Plane project, one repository per ticket. A ticket's repository is its
+label under the lb-repo group; PLANE_REPO_LABEL names this repository's. Its claims, branches, spec and PRs live
+there only, so claims stay one ref, one holder. Another repository's ticket is never claimed or moved from here: a
+PR here naming it is a companion change, only linked on its card. An unlabeled ticket becomes this repository's on
+its first claim, spec push or PR.
+
 Exit codes: 0 ok · 1 error · 2 usage · 3 claim taken · 4 wrong state for the operation.
 """
 
@@ -23,6 +29,7 @@ import concurrent.futures
 import datetime as dt
 import functools
 import html
+import html.parser
 import itertools
 import json
 import os
@@ -43,6 +50,7 @@ CLAIM_FROM = {"grilling": {"todo", "grilled"}, "coding": {"todo", "grilled", "re
 CLAIM_NAMESPACE = "lb-claims"
 IGNORE_LABEL = "lb-ignore"
 SPRINT_LABEL = "lb-sprint"
+REPO_LABEL_GROUP = "lb-repo"  # shared board: a ticket's repository = its label under this group
 PRIORITIES = ["urgent", "high", "medium", "low", "none"]
 
 EXIT_ERROR, EXIT_USAGE, EXIT_TAKEN, EXIT_WRONG_STATE = 1, 2, 3, 4
@@ -175,6 +183,7 @@ PLANE_STATES = {
 # Plane's seed names, adopted before a state is created (a new project carries "Cancelled", "In Progress"...).
 PLANE_STATE_ALIASES = {"canceled": ["Cancelled"]}
 PLANE_LABELS = {IGNORE_LABEL: "#9AA4BC", SPRINT_LABEL: "#3E63DD"}
+REPO_LABEL_COLOR = "#12A594"
 PLANE_KEY_ENV = "PLANE_API_KEY"  # environment only: never in the repo, a variable or chat
 PLANE_PAGE = 1000  # per_page ceiling of Plane's paginator
 PLANE_TRIES = 5
@@ -507,6 +516,217 @@ def text_of(markup):
     return html.unescape(re.sub(r"<[^>]+>", "", text))
 
 
+# Plane HTML → Markdown, for `get` → description: the card's whole text as an agent reads it, every block, link and
+# image kept (`summary` is its first line only, so a spec built from it misses the rest). Reads back what plane_html
+# writes, plus what Plane's editor writes itself: class and data-id attributes, image-component (an uploaded image:
+# its src is an asset id, shown on the card only), mention-component. An unknown tag keeps its text.
+PLANE_VOID = {"br", "hr", "img", "input", "image-component", "mention-component", "wbr", "col"}
+PLANE_BLOCKS = {"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "hr", "table",
+                "image-component"}
+MD_WRAPS = {"strong": "**", "b": "**", "em": "*", "i": "*", "s": "~~", "del": "~~", "strike": "~~"}
+
+
+class PlaneTree(html.parser.HTMLParser):
+    """Plane HTML → nested {tag, attrs, children} nodes, text as str. Tolerant: an end tag with no open match is
+    dropped, a tag left open ends with its parent."""
+
+    def __init__(self, markup):
+        super().__init__(convert_charrefs=True)
+        self.root = {"tag": "", "attrs": {}, "children": []}
+        self.open = [self.root]
+        self.feed(markup or "")
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        node = {"tag": tag, "attrs": {k: v or "" for k, v in attrs}, "children": []}
+        self.open[-1]["children"].append(node)
+        if tag not in PLANE_VOID:
+            self.open.append(node)
+
+    def handle_startendtag(self, tag, attrs):
+        self.open[-1]["children"].append({"tag": tag, "attrs": {k: v or "" for k, v in attrs}, "children": []})
+
+    def handle_endtag(self, tag):
+        for depth in range(len(self.open) - 1, 0, -1):
+            if self.open[depth]["tag"] == tag:
+                del self.open[depth:]
+                return
+
+    def handle_data(self, data):
+        self.open[-1]["children"].append(data)
+
+
+def markdown_of(markup, card_url="", people=None):
+    """Plane description HTML → Markdown. An uploaded image links to the card (`card_url`), the only place that
+    shows it. `people` (a {user id: name} getter, called on the first mention only) names mentioned users."""
+    return "\n".join(md_from_blocks(PlaneTree(markup).root["children"], {"card": card_url, "people": people})).strip()
+
+
+def md_from_blocks(nodes, context, gap=True):
+    """Sibling nodes → Markdown lines: each block its lines, a run of inline nodes one paragraph. `gap` = a blank
+    line between blocks (none inside a list item, so lists stay tight)."""
+    blocks, run = [], []
+
+    def paragraph():
+        lines = md_lines(md_from_inline(run, context))
+        if lines:
+            blocks.append(lines)
+        run.clear()
+
+    for node in nodes:
+        if isinstance(node, dict) and node["tag"] in PLANE_BLOCKS:
+            paragraph()
+            lines = md_from_block(node, context)
+            if lines:
+                blocks.append(lines)
+        else:
+            run.append(node)
+    paragraph()
+    out = []
+    for lines in blocks:
+        out += ([""] if out and gap else []) + lines
+    return out
+
+
+def md_lines(text):
+    text = text.strip()
+    return [line.strip() for line in text.split("\n")] if text else []
+
+
+def md_from_block(node, context):
+    tag, attrs, children = node["tag"], node["attrs"], node["children"]
+    if tag == "p":
+        return md_lines(md_from_inline(children, context))
+    if re.fullmatch(r"h[1-6]", tag):
+        text = " ".join(md_lines(md_from_inline(children, context)))
+        return [f"{'#' * int(tag[1])} {text}"] if text else []
+    if tag in ("ul", "ol"):
+        return md_from_list(node, context)
+    if tag == "blockquote":
+        return [f"> {line}".rstrip() for line in md_from_blocks(children, context)]
+    if tag == "pre":
+        code = md_text(node).rstrip("\n")
+        classes = " ".join([attrs.get("class", "")] + [c["attrs"].get("class", "") for c in children if isinstance(c, dict)])
+        language = next((c[len("language-"):] for c in classes.split() if c.startswith("language-")), "")
+        fence = "`" * max(3, 1 + max((len(ticks) for ticks in re.findall(r"`+", code)), default=0))
+        return [fence + language, *code.split("\n"), fence]
+    if tag == "hr":
+        return ["---"]
+    if tag == "table":
+        return md_from_table(node, context)
+    if tag == "image-component":
+        return [md_image(attrs, context)]
+    return md_from_blocks(children, context)  # div, a stray li, any other block: its content
+
+
+def md_from_list(node, context):
+    """<ul>, <ol> or a Plane task list → Markdown list, nested lists indented under their item's text."""
+    attrs = node["attrs"]
+    ordered, tasks = node["tag"] == "ol", attrs.get("data-type") == "taskList"
+    number = int(attrs["start"]) if attrs.get("start", "").isdigit() else 1
+    out = []
+    for item in node["children"]:
+        if not isinstance(item, dict) or item["tag"] != "li":
+            continue
+        if tasks or item["attrs"].get("data-type") == "taskItem":
+            marker, indent = f"- [{'x' if item['attrs'].get('data-checked') == 'true' else ' '}] ", "  "
+        elif ordered:
+            marker = f"{number}. "
+            indent, number = " " * len(marker), number + 1
+        else:
+            marker, indent = "- ", "  "
+        # A task item's <label> holds only its checkbox.
+        content = [c for c in item["children"] if not (isinstance(c, dict) and c["tag"] in ("label", "input"))]
+        body = md_from_blocks(content, context, gap=False) or [""]
+        out += [marker + body[0]] + [indent + line if line else "" for line in body[1:]]
+    return out
+
+
+def md_from_table(node, context):
+    rows = []
+
+    def walk(parent):
+        for child in parent["children"]:
+            if isinstance(child, dict) and child["tag"] == "tr":
+                rows.append([" ".join(md_from_blocks(cell["children"], context, gap=False)).replace("|", "\\|")
+                             for cell in child["children"] if isinstance(cell, dict) and cell["tag"] in ("th", "td")])
+            elif isinstance(child, dict):
+                walk(child)
+
+    walk(node)
+    width = max((len(row) for row in rows), default=0)
+    if not width:
+        return []
+    rows = [row + [""] * (width - len(row)) for row in rows]
+    return ["| " + " | ".join(row) + " |" for row in rows[:1] + [["---"] * width] + rows[1:]]
+
+
+def md_from_inline(nodes, context):
+    out = []
+    for node in nodes:
+        if isinstance(node, str):
+            out.append(re.sub(r"\s+", " ", node))
+            continue
+        tag, attrs = node["tag"], node["attrs"]
+        if tag == "br":
+            out.append("\n")
+        elif tag == "code":
+            out.append(md_code(md_text(node)))
+        elif tag in ("img", "image-component"):
+            out.append(md_image(attrs, context))
+        elif tag == "mention-component":
+            out.append(md_mention(attrs, context))
+        elif tag in PLANE_BLOCKS:  # a block inside a paragraph or a link: its lines, side by side
+            out.append(" ".join(md_from_blocks([node], context, gap=False)))
+        else:
+            inner = md_from_inline(node["children"], context)
+            if tag == "a":
+                out.append(md_link(attrs.get("href", ""), inner))
+            elif tag in MD_WRAPS and inner.strip():
+                mark, core = MD_WRAPS[tag], inner.strip()
+                out.append(inner[:len(inner) - len(inner.lstrip())] + mark + core + mark + inner[len(inner.rstrip()):])
+            else:
+                out.append(inner)
+    return "".join(out)
+
+
+def md_text(node):
+    """A node's raw text (code keeps its spaces and line breaks)."""
+    return "".join(c if isinstance(c, str) else "\n" if c["tag"] == "br" else md_text(c) for c in node["children"])
+
+
+def md_code(text):
+    ticks = "`" * (1 + max((len(run) for run in re.findall(r"`+", text)), default=0))
+    pad = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{ticks}{pad}{text}{pad}{ticks}"
+
+
+def md_link(href, inner):
+    text = inner.strip()
+    if not href or not re.match(r"(?:https?|mailto):|[/#]", href, re.I):
+        return inner  # no target, or javascript: and other schemes: the text alone
+    target = f"<{href}>" if re.search(r"\s", href) else href
+    return href if text in ("", href) else f"[{text}]({target})"
+
+
+def md_image(attrs, context):
+    src, alt = attrs.get("src", ""), attrs.get("alt") or "image"
+    if re.match(r"https?://", src, re.I):
+        return f"![{alt}]({src})"
+    # Plane's own upload: src is an asset id, served to a signed-in browser only.
+    return f"![{alt}: Plane asset {src or '?'}, shown on the card]({context['card']})"
+
+
+def md_mention(attrs, context):
+    who = attrs.get("entity_identifier", "")
+    name = attrs.get("label") or ""
+    if not name and who and context["people"] is not None:
+        if callable(context["people"]):
+            context["people"] = context["people"]()
+        name = context["people"].get(who, "")
+    return "@" + (name or who or "someone")
+
+
 def ensure_plane_states(url, base, names, prune, adopt=None, fresh=False):
     """Make the project carry the seven states (six contract states + canceled) in their Plane groups, in board
     order, Todo the default. Adopts a state by name (`names` overrides, else default name, then Plane's seed
@@ -575,6 +795,45 @@ def ensure_plane_labels(url, base):
             plane_api(url, "POST", f"{base}/labels/", {"name": name, "color": color}, missing=(409,))
             created.append(name)
     return created
+
+
+def ensure_repo_label(url, base, name):
+    """Shared board: label <name> under the lb-repo group, both created when missing. Returns (label id, created names)."""
+    labels = plane_all(url, f"{base}/labels/")
+    created = []
+    group = next((l for l in labels if l["name"] == REPO_LABEL_GROUP and not l.get("parent")), None)
+    if not group:
+        group = plane_api(url, "POST", f"{base}/labels/", {"name": REPO_LABEL_GROUP, "color": REPO_LABEL_COLOR})
+        created.append(REPO_LABEL_GROUP)
+    label = next((l for l in labels if l["name"] == name and l.get("parent") == group["id"]), None)
+    if label:
+        return label["id"], created
+    if any(l["name"] == name for l in labels):  # Plane label names are unique in a project
+        raise Failure(f"label {name!r} exists outside {REPO_LABEL_GROUP} — rename it (--rename-label) or pick another "
+                      "--repo-label", EXIT_USAGE)
+    label = plane_api(url, "POST", f"{base}/labels/", {"name": name, "color": REPO_LABEL_COLOR, "parent": group["id"]})
+    if label.get("parent") != group["id"]:
+        raise Failure(f"Plane created label {name!r} outside {REPO_LABEL_GROUP}: this server ignores a label's parent")
+    return label["id"], created + [name]
+
+
+def label_unlabeled(url, base, identifier, label_id):
+    """Shared board, once in the board's first repository: every open ticket card with no repo label gets <label_id>,
+    since its claims, branches and PRs are that repository's. Sprint roots and lb-ignore cards stay as they are.
+    Returns the keys labeled."""
+    labels = plane_all(url, f"{base}/labels/")
+    group = next((l["id"] for l in labels if l["name"] == REPO_LABEL_GROUP and not l.get("parent")), None)
+    skip = {l["id"] for l in labels if l["name"] in PLANE_LABELS or (group and l.get("parent") == group)}
+    groups = {s["id"]: s["group"] for s in plane_all(url, f"{base}/states/")}
+    done = []
+    for item in plane_all(url, f"{base}/work-items/"):
+        held = list(item.get("labels") or [])
+        if item.get("is_draft") or item.get("archived_at") or groups.get(item["state"]) in PLANE_CLOSED_GROUPS \
+                or skip & set(held):
+            continue
+        plane_api(url, "PATCH", f"{base}/work-items/{item['id']}/", {"labels": held + [label_id]})
+        done.append(f"{identifier}-{item['sequence_id']}")
+    return done
 
 
 def ensure_plane_bot(url, slug, base):
@@ -668,6 +927,13 @@ class Board:
         lost = [s for s in PLANE_STATES if state_ids.get(s) not in known]
         if lost:
             raise Failure(f"Plane states missing for {lost} — run provision again")
+        # Repo labels stay out of label_ids: any label_ids label marks a card ignored.
+        group = next((l["id"] for l in labels if l["name"] == REPO_LABEL_GROUP and not l.get("parent")), None)
+        repo_labels = {l["id"]: l["name"] for l in labels if group and l.get("parent") == group}
+        repo_label = variables.get("PLANE_REPO_LABEL") or None
+        repo_label_id = next((i for i, name in repo_labels.items() if name == repo_label), None)
+        if repo_label and not repo_label_id:
+            raise Failure(f"no label {repo_label!r} under {REPO_LABEL_GROUP} on the Plane project — run provision again")
         return {
             "plane_url": url,
             "workspace": slug,
@@ -678,6 +944,9 @@ class Board:
             "state_names": {s["id"]: s["name"] for s in states},  # every column, extras included
             "state_groups": {s["id"]: s["group"] for s in states},
             "label_ids": {l["name"]: l["id"] for l in labels if l["name"] in PLANE_LABELS},
+            "repo_label": repo_label,  # None: the board serves this repository alone
+            "repo_label_id": repo_label_id,
+            "repo_labels": repo_labels,  # id → name, every repository of a shared board
         }
 
     def base(self):
@@ -726,6 +995,7 @@ class Board:
             "size": None,  # Plane CE can't create estimates over its API: no size
             "sprint": self.sprint_of(item),
             "milestone": self.milestone_of(item),
+            "repo": self.repo_of(item),
             "closed": group in PLANE_CLOSED_GROUPS,
             "not_planned": group == "cancelled",
             # lb-ignore cards and sprint roots are not tickets
@@ -761,6 +1031,10 @@ class Board:
             raise Failure(f"{number} does not exist")
         return self.remember(item)
 
+    def description(self, number):
+        """The card's whole description as Markdown: `get` → description."""
+        return markdown_of(self.item(number).get("description_html"), self.ticket_url(number), self.member_names)
+
     def get(self, number):
         ticket = self.to_ticket(self.item(number))
         if self.is_root(self.items[number]):
@@ -768,6 +1042,60 @@ class Board:
         if ticket["ignored"]:
             raise Failure(f"{number} is labeled {IGNORE_LABEL}, not a ticket", EXIT_WRONG_STATE)
         return ticket
+
+    # ------------------------------------------------ shared board: one repository per ticket
+
+    def shared(self):
+        return bool(self.config.get("repo_label_id"))
+
+    def repo_of(self, item):
+        """Name of the card's repo label, None when it has none."""
+        names = self.config.get("repo_labels") or {}
+        return next((names[l] for l in item.get("labels") or [] if l in names), None)
+
+    def here(self, repo):
+        """Whether a card of repository <repo> (None: unlabeled) is this repository's to show, claim or move."""
+        return not self.shared() or repo in (None, self.config["repo_label"])
+
+    def other_repo(self, ticket):
+        """The other repository owning <ticket> on a shared board, else None."""
+        return None if self.here(ticket.get("repo")) else ticket["repo"]
+
+    def repo_label_id(self, name):
+        found = next((i for i, n in (self.config.get("repo_labels") or {}).items() if n == name), None)
+        if not found:
+            known = ", ".join(sorted((self.config.get("repo_labels") or {}).values())) or "none"
+            raise Failure(f"no repository {name!r} on this board (repositories: {known})", EXIT_USAGE)
+        return found
+
+    def set_repo(self, number, label_id):
+        """The card's repo label becomes <label_id>, None = none. Plane replaces the label list whole."""
+        item = self.item(number)
+        held = list(item.get("labels") or [])
+        labels = [l for l in held if l not in (self.config.get("repo_labels") or {})] + ([label_id] if label_id else [])
+        if sorted(labels) != sorted(held):
+            self.remember(self.api("PATCH", f"{self.base()}/work-items/{item['id']}/", {"labels": labels}))
+
+    def adopt(self, ticket):
+        """Shared board: an unlabeled ticket becomes this repository's (its first claim, spec push or PR decides).
+        True when it was labeled."""
+        if not self.shared() or ticket.get("repo"):
+            return False
+        self.set_repo(ticket["number"], self.config["repo_label_id"])
+        ticket["repo"] = self.config["repo_label"]
+        return True
+
+    def rehome(self, number, repo):
+        """Ticket → repository <repo> ("" = none). Only in todo, or while unlabeled: past todo its claims, branch or
+        PR live in its repository."""
+        if not self.shared():
+            raise Failure("this board serves one repository (no PLANE_REPO_LABEL variable)", EXIT_USAGE)
+        ticket = self.get(number)
+        label = self.repo_label_id(repo) if repo else None
+        if ticket["repo"] and ticket["repo"] != (repo or None) and ticket["state"] != "todo":
+            where = ticket["state"] or f"in column {ticket['column']!r}"
+            raise Failure(f"{number} is {where} in {ticket['repo']}: only a todo ticket changes repository", EXIT_WRONG_STATE)
+        self.set_repo(number, label)
 
     def blocked_by(self, number):
         relations = self.api("GET", f"{self.base()}/work-items/{self.item(number)['id']}/relations/", missing=(404,)) or {}
@@ -853,12 +1181,18 @@ class Board:
     def comment(self, number, text):
         self.api("POST", f"{self.base()}/work-items/{self.item(number)['id']}/comments/", {"comment_html": plane_html(text)})
 
-    def create(self, title, body, priority=None, assignee=None, milestone=None, sprint=None):
+    def create(self, title, body, priority=None, assignee=None, milestone=None, sprint=None, repo=None):
         """New card in todo (Plane puts it at the bottom of that column). No milestone given: the highest open module,
         so new work lands in the scope being planned, never in the current or a past one; "" = none. Resolved first:
-        a bad title creates nothing. Returns {number, url, milestone}."""
+        a bad title creates nothing. Shared board: labeled with repository <repo>, default this one. Returns {number,
+        url, milestone}."""
+        if repo and not self.shared():
+            raise Failure("this board serves one repository (no PLANE_REPO_LABEL variable): no --repo", EXIT_USAGE)
+        label = self.repo_label_id(repo) if repo else self.config.get("repo_label_id")
         module = self.latest_module() if milestone is None else self.module(milestone)
         fields = {"name": title, "description_html": plane_html(body), "state": self.config["state_ids"]["todo"]}
+        if label:
+            fields["labels"] = [label]
         if priority:
             fields["priority"] = priority
         if assignee:
@@ -872,7 +1206,8 @@ class Board:
             self.api("POST", f"{self.base()}/modules/{module['id']}/module-issues/", {"issues": [item["id"]]})
         if sprint:
             self.set_sprint(key, sprint)
-        return {"number": key, "url": self.ticket_url(key), "milestone": module["title"] if module else None}
+        return {"number": key, "url": self.ticket_url(key), "milestone": module["title"] if module else None,
+                "repo": self.repo_of(item)}
 
     # ------------------------------------------------ priority and dependencies
 
@@ -1164,9 +1499,9 @@ class Board:
         links = self.links(number) if links is None else links
         return sorted({int(m.group(1)) for m in (pattern.search(l.get("url") or "") for l in links) if m})
 
-    def link_pr(self, number, pr, title=None, url=None):
-        """Work-item link to PR <pr>, titled `#<pr> <title>`. Idempotent: Plane refuses the same URL twice on a card
-        (HTTP 400), so the links are read first, and a 400 from a racing writer counts as linked once re-read.
+    def link_pr(self, number, pr, title=None, url=None, prefix=""):
+        """Work-item link to PR <pr>, titled `<prefix>#<pr> <title>`. Idempotent: Plane refuses the same URL twice on a
+        card (HTTP 400), so the links are read first, and a 400 from a racing writer counts as linked once re-read.
         Returns True when the link was added."""
         if not url or not title:
             pull = rest("GET", f"repos/{self.config['repo']}/pulls/{pr}")
@@ -1175,7 +1510,7 @@ class Board:
             return False
         path = f"{self.base()}/work-items/{self.item(number)['id']}/links/"
         try:
-            self.api("POST", path, {"url": url, "title": f"#{pr} {title}"})
+            self.api("POST", path, {"url": url, "title": f"{prefix}#{pr} {title}"})
         except Failure:
             if pr not in self.linked_prs(number):
                 raise
@@ -1225,6 +1560,14 @@ class Board:
         state_ids, report = ensure_plane_states(url, base, names, args.prune_status, adopt, fresh=fresh)
         labels_renamed = rename_labels(url, base, args.rename_label or [])
         labels_created = ensure_plane_labels(url, base)
+        if args.label_unlabeled and not args.repo_label:
+            raise Failure("--label-unlabeled needs --repo-label", EXIT_USAGE)
+        labeled = []
+        if args.repo_label:
+            repo_label_id, more = ensure_repo_label(url, base, args.repo_label)
+            labels_created += more
+            if args.label_unlabeled:
+                labeled = label_unlabeled(url, base, project["identifier"], repo_label_id)
         bot_member = ensure_plane_bot(url, slug, base)
         # A PR based on a ticket branch retargets only when that branch is deleted on merge.
         rest("PATCH", f"repos/{repo}", {"delete_branch_on_merge": True})
@@ -1238,6 +1581,8 @@ class Board:
             "PLANE_SPRINT_PREFIX": args.sprint_prefix or "none",  # "none": an empty variable reads as unset
             "PLANE_TRACKS": json.dumps(args.track or []),
         }
+        if args.repo_label:  # left out: a refresh keeps the repository's label
+            variables["PLANE_REPO_LABEL"] = args.repo_label
         set_variables(repo, variables)
         remaining = plane_call(url, "GET", "users/me/")[1].get("X-RateLimit-Remaining")
         return {
@@ -1253,6 +1598,8 @@ class Board:
             "default_state_changed": report["default_changed"],
             "labels_created": labels_created,
             "labels_renamed": labels_renamed,
+            "repo_label": args.repo_label,
+            "cards_labeled": labeled,
             "features_enabled": features,
             "bot_member": bot_member,
             "state_ids": state_ids,
@@ -1434,6 +1781,8 @@ def op_list(args):
             continue
         if args.milestone and ticket["milestone"] != args.milestone:
             continue
+        if not args.all_repos and not board.here(ticket["repo"]):  # its claims and PRs are another repository's
+            continue
         with_claims(config, ticket, claim_map.get(ticket["number"], []), keep_sha=args.owners)
         ticket["open_prs"] = sorted(with_prs.get(ticket["number"], []))
         rows.append(ticket)
@@ -1457,13 +1806,14 @@ def op_get(args):
     ticket["linked_prs"] = board.linked_prs(args.number)
     ticket["blocked_by"] = board.blocked_by(args.number)
     ticket["stray_sprint"] = None  # whackagent's `get` contract field: without cycles, a card is never in a sprint by hand
+    ticket["description"] = board.description(args.number)
     emit(ticket)
 
 
 def op_create(args):
     board = open_board()
     body = args.summary + ("\n\n" + args.note if args.note else "")
-    created = board.create(args.title, body, args.priority, args.assignee, args.milestone, args.sprint)
+    created = board.create(args.title, body, args.priority, args.assignee, args.milestone, args.sprint, args.repo)
     emit({**created, "state": "todo"})
 
 
@@ -1474,6 +1824,9 @@ def op_claim(args):
     ticket = find(board, args.number, with_owners=False)
     if ticket["closed"]:
         raise Failure(f"{args.number} is closed", EXIT_WRONG_STATE)
+    elsewhere = board.other_repo(ticket)
+    if elsewhere:  # its claims live in its repository: one ref, one holder
+        raise Failure(f"{args.number} belongs to {elsewhere}: claim it from that repository", EXIT_WRONG_STATE)
     if ticket["reserved"]:
         who = ", ".join(ticket["assignees"])
         emit({"number": args.number, "phase": phase, "taken": True, "agent": who, "assigned": True})
@@ -1527,6 +1880,7 @@ def op_claim(args):
             taken(config, args.number, other["phase"], other["sha"])
     try:
         board.set_state(ticket, phase)
+        board.adopt(ticket)
     except BaseException:  # a lock on a card that never moved misleads everyone: give the ref back
         rest("DELETE", f"repos/{config['repo']}/git/{ref}", check=False)
         raise
@@ -1595,6 +1949,8 @@ def op_set_field(args):
     board = open_board()
     if args.field == "sprint":
         board.set_sprint(args.number, args.value)
+    elif args.field == "repo":
+        board.rehome(args.number, args.value)
     else:
         board.set_milestone(args.number, args.value)
     emit({"number": args.number, args.field: args.value or None})
@@ -1684,7 +2040,7 @@ def op_whoami(args):
 
 
 def op_provision(args):
-    emit(Board.provision(args, current_repo()))
+    emit(Board.provision(args, args.repo or current_repo()))
 
 
 def op_check_integration(args):
@@ -1750,9 +2106,13 @@ def hook_push(board, payload):
         ticket = board.get(number)
     except Failure as failure:  # lb-ignore, unknown card: nothing to move
         return {"ticket": number, "action": "none", "reason": str(failure)}
+    elsewhere = board.other_repo(ticket)
+    if elsewhere:
+        return {"ticket": number, "action": "none", "reason": f"{number} belongs to {elsewhere}, not {config['repo_label']}"}
     if ticket["state"] not in ("todo", "grilling"):
         where = ticket["state"] or f"column {ticket['column']!r}"
         return {"ticket": number, "action": "none", "reason": f"card in {where}, not todo/grilling"}
+    board.adopt(ticket)
     board.set_state(ticket, "grilled")
     drop_claim(config, number, "grilling")
     # sha permalink: the branch is deleted on merge, the commit stays
@@ -1866,7 +2226,7 @@ def hook_pull_request(board, payload):
     unassigned card → the round's claimer assigned · merged → done, every assignee removed, run report posted, sprint
     root closed when the sprint has no branch and its last ticket landed · sprint branch merged → sprint root closed ·
     closed unmerged → grilled when the head holds the spec, else todo, unless a coding claim or another open PR keeps
-    the ticket going. Every
+    the ticket going · another repository's ticket (shared board) → PR linked on its card, nothing else. Every
     event adds the PR as a link on the card. A column outside the six states is a human's: untouched, unless a coding
     claim proves a round is running. A replay moves nothing twice."""
     config = board.config
@@ -1890,8 +2250,17 @@ def hook_pull_request(board, payload):
         ticket = board.get(number)
     except Failure as failure:  # sprint root, lb-ignore, unknown card: nothing to move
         return {"ticket": number, "action": "none", "reason": str(failure)}
+    elsewhere = board.other_repo(ticket)
+    if elsewhere:
+        # a companion change (a fork the ticket's repository depends on): the card shows it, but its moves, claims and
+        # done stay with the ticket's own PR. Prefixed, since PR numbers of two repositories meet on the card.
+        linked = board.link_pr(number, pr["number"], pr["title"], pr["html_url"], prefix=config["repo"].split("/")[-1])
+        return {"ticket": number, "action": "none", "reason": f"{number} belongs to {elsewhere}, not {config['repo_label']}"
+                + (", PR linked on the card" if linked else "")}
+    adopted = board.adopt(ticket)
     linked = board.link_pr(number, pr["number"], pr["title"], pr["html_url"])
-    found = f"#{pr['number']} → {number} by {why}" + (", PR linked on the card" if linked else "")
+    found = f"#{pr['number']} → {number} by {why}" + (", PR linked on the card" if linked else "") \
+        + (f", labeled {config['repo_label']}" if adopted else "")
     none = lambda reason: {"ticket": number, "action": "none", "reason": f"{reason} ({found})"}
     state = ticket["state"]
     reclaimed = False
@@ -2047,7 +2416,8 @@ def open_ticket_prs(board):
 
 
 def board_check(board):
-    """Each ticket card in a state but done or canceled, against the repository: `grilling` / `coding` with no claim
+    """Each ticket card of this repository (shared board: its own and unlabeled ones) in a state but done or
+    canceled, against the repository: `grilling` / `coding` with no claim
     of that phase, a claim with nothing new for PLANE_STALE_AFTER_HOURS, a linked PR merged while none is open and the
     card is not done, `review` with no open PR, an open PR while the card sits in `todo` / `grilled`, `grilled` with no
     spec on a branch naming it, acceptance criteria in the description while in `todo` (only a pushed spec moves it).
@@ -2061,7 +2431,8 @@ def board_check(board):
         if board.is_root(item):
             continue
         state = states.get(item["state"])
-        if state and state != "done" and ignore not in (item.get("labels") or []):
+        # another repository's ticket: its claims, branches and PRs are there, its own check covers it
+        if state and state != "done" and ignore not in (item.get("labels") or []) and board.here(board.repo_of(item)):
             active.append((board.key(item), state))
     held = claims(config)
     branches = ticket_branches(board)
@@ -2132,9 +2503,10 @@ def parser():
     s.add_argument("--milestone")
     s.add_argument("--all", action="store_true", help="include done and canceled")
     s.add_argument("--owners", action="store_true", help="resolve claim owners (one call per claim)")
+    s.add_argument("--all-repos", action="store_true", help="shared board: every repository's cards, not only this one's")
     s.set_defaults(func=op_list)
 
-    s = sub.add_parser("get", help="one ticket, with its branches, spec, linked PRs and blockers")
+    s = sub.add_parser("get", help="one ticket, with its whole description, branches, spec, linked PRs and blockers")
     s.add_argument("number", type=ticket_id)
     s.set_defaults(func=op_get)
 
@@ -2146,6 +2518,7 @@ def parser():
     s.add_argument("--assignee", help="workspace member display name")
     s.add_argument("--sprint", help="sprint name: the card becomes a child of its root")
     s.add_argument("--milestone", help='module title (default: highest open one that is not a track, "" = none)')
+    s.add_argument("--repo", help="shared board: repository label of the card (default: this repository's)")
     s.set_defaults(func=op_create)
 
     s = sub.add_parser("claim", help="atomic lock and state move; exit 3 when taken, 4 when in the wrong state")
@@ -2176,10 +2549,10 @@ def parser():
     where.add_argument("--after", type=ticket_id)
     s.set_defaults(func=op_move)
 
-    s = sub.add_parser("set-field", help="sprint or milestone of a ticket")
+    s = sub.add_parser("set-field", help="sprint, milestone or repository (shared board) of a ticket")
     s.add_argument("number", type=ticket_id)
-    s.add_argument("field", choices=["sprint", "milestone"])
-    s.add_argument("value", help='sprint name or module title ("" clears)')
+    s.add_argument("field", choices=["sprint", "milestone", "repo"])
+    s.add_argument("value", help='sprint name, module title or repository label ("" clears)')
     s.set_defaults(func=op_set_field)
 
     s = sub.add_parser("milestones", help="modules, highest first")
@@ -2237,6 +2610,10 @@ def parser():
     s.add_argument("--track", action="append", metavar="MODULE", help="module never picked as the default milestone")
     s.add_argument("--adopt-states", metavar="JSON", help="{state: id} of existing states to adopt (a board set up before)")
     s.add_argument("--rename-label", action="append", metavar="OLD=NEW", help="rename a label, cards keep it")
+    s.add_argument("--repo-label", metavar="NAME", help="shared board: this repository's label under lb-repo")
+    s.add_argument("--label-unlabeled", action="store_true",
+                   help="with --repo-label: give it to every open ticket with no repository (the board's first repository)")
+    s.add_argument("--repo", metavar="OWNER/NAME", help="repository to provision (default: the current one)")
     s.set_defaults(func=op_provision)
 
     s = sub.add_parser("check-integration", help="is Plane's own GitHub integration off (single writer)?")

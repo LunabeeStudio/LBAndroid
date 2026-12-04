@@ -70,8 +70,8 @@ What a claim needs:
 
 When the claim fails:
 - **Exit `3`:** someone else holds the ticket, or it is assigned to someone else. Pick another one.
-- **Exit `4`:** the ticket isn't in a state you can claim from, or a blocker is still open. Pass `--blocked-ok` to
-  code it anyway.
+- **Exit `4`:** the ticket isn't in a state you can claim from, or a blocker is still open (pass `--blocked-ok` to
+  code it anyway), or on a shared board it belongs to another repository.
 
 You can claim from these states:
 - `grilling`: from `todo` or `grilled`.
@@ -88,6 +88,9 @@ How a claim ends:
 The spec is a Markdown file named after the ticket, `.whackagent/tasks/LBA-12-<slug>.md`. Push it on a branch that
 names the ticket. Write it in one go, then push: the push moves the card to `grilled` and drops your `grilling`
 claim.
+
+Start from the whole card. `get LBA-12` prints its `description` in Markdown, every point, link and image of it;
+`summary` is its first line only. The spec covers each point the description states, or says why it drops one.
 
 ```markdown
 # Login with Google
@@ -151,11 +154,11 @@ A spec written in the card description moves nothing: GitHub events are the only
 
 | You want to | Run |
 |---|---|
-| see the board | `list [--state todo,grilled] [--mine] [--sprint <name>] [--milestone <name>] [--all]` |
-| read one ticket | `get LBA-12` |
-| create a card | `create --title "…" --summary "…" [--priority high] [--assignee <name>] [--sprint <name>] [--milestone <name>]` |
+| see the board | `list [--state todo,grilled] [--mine] [--sprint <name>] [--milestone <name>] [--all] [--all-repos]` |
+| read one ticket, its whole description included | `get LBA-12` |
+| create a card | `create --title "…" --summary "…" [--priority high] [--assignee <name>] [--sprint <name>] [--milestone <name>] [--repo <label>]` |
 | reorder | `move LBA-12 --top\|--bottom\|--before LBA-3\|--after LBA-3` |
-| sprint, milestone | `split LBA-12` · `set-field LBA-12 sprint\|milestone <value>` · `milestones` · `create-milestone <name>` · `close-milestone <name>` |
+| sprint, milestone, repository | `split LBA-12` · `set-field LBA-12 sprint\|milestone\|repo <value>` · `milestones` · `create-milestone <name>` · `close-milestone <name>` |
 | record a dependency | `depend LBA-12 --on LBA-3` |
 | take / give back a ticket | `claim LBA-12 grilling\|coding`, then `release LBA-12 <phase> [--reset-to <state>]` |
 | comment on a card | `comment LBA-12 "…"` |
