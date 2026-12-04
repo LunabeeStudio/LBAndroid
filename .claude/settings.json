@@ -6,9 +6,17 @@
         "repo": "LunabeeStudio/Lunabee-Plane"
       },
       "autoUpdate": true
+    },
+    "whackagent": {
+      "source": {
+        "source": "github",
+        "repo": "rlatapy-luna/whackagent"
+      },
+      "autoUpdate": true
     }
   },
   "enabledPlugins": {
-    "lb-board@lunabee-plane": true
+    "lb-board@lunabee-plane": true,
+    "whackagent@whackagent": true
   }
 }
