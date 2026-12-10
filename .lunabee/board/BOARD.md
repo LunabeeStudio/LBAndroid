@@ -61,7 +61,7 @@ A claim is a lock: one holder per ticket and phase. It moves the card, assigns y
 .lunabee/board/lb-board release LBA-12 coding --reset-to todo --reason "parked"
 ```
 
-In Claude Code, `/lb-board-claim` and `/lb-board-start` do the same.
+In Claude Code, `/lb-board:lb-board claim` and `/lb-board:lb-board start` do the same.
 
 What a claim needs:
 - `gh` logged in;
