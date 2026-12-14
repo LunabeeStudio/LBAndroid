@@ -48,6 +48,10 @@
             android:name=".demo.feedback.FlagSecureActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".demo.feedback.HardwareBitmapActivity"
+            android:exported="false" />
+
         <!-- Widget declaration -->
         <receiver
             android:name=".demo.glance.GlanceWidgetDemoReceiver"

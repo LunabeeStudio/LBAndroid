@@ -54,15 +54,28 @@ class App : Application() {
 }
 ```
 
-- `LBFeedback.open(context)` captures the screen on top (`View.drawToBitmap`, it works on `FLAG_SECURE` windows because it
-  draws the app's own views, but misses `SurfaceView`, video and separate windows such as dialogs), then starts
-  `LBFeedbackActivity`. `LBFeedback.open(context, startOnList = true)` opens "My feedback".
+- `LBFeedback.open(context)` starts capturing the screen on top, then starts `LBFeedbackActivity`. The screenshot shows up
+  in the form once it is encoded. `LBFeedback.open(context, startOnList = true)` opens "My feedback". See
+  [Screen capture](#screen-capture).
 - `LBFeedbackActivity` is declared in the library manifest and sets `FLAG_SECURE`, because it shows a capture of the app.
 - To embed the screens in your own navigation, use `LBFeedbackFormScreen`, `LBFeedbackListScreen` and
   `LBFeedbackRedactScreen`. They inherit your `MaterialTheme`. `LBFeedbackTestTags` holds the test tags.
 - The screenshot is off by default. The form shows a switch when a capture exists, a preview, a redact action
   (black boxes) and a remove action. The photo picker (`PickVisualMedia`, no permission) lets the user pick an image
   instead.
+
+### Screen capture
+
+- On API 26 and above, the capture copies the app's window with `PixelCopy`. It shows what is on screen, hardware bitmaps
+  included (`Bitmap.Config.HARDWARE`, the default of Coil and Glide). It also works on `FLAG_SECURE` windows, because it
+  reads the app's own window.
+- When the copy fails, for example when the app is in the background and its window has no surface, or below API 26, the
+  capture draws the app's views with `View.drawToBitmap`. Software drawing fails on a screen with a hardware bitmap.
+- Both miss `SurfaceView`, video and separate windows such as dialogs.
+- Each failure is logged to Logcat with the tag `LBFeedback`: the reason, then the exception. When every attempt fails,
+  the form opens without the "Attach screenshot" switch, and `LBFeedbackScreenCapture.capture()` returns `null`.
+- `LBFeedbackScreenCapture.snapshot()` only draws in software, synchronously. It returns `null` on a screen with a
+  hardware bitmap: use `capture()` instead.
 
 ### Screenshot and gallery
 
@@ -91,7 +104,7 @@ LBFeedback.clearAttachments()
 - `LBFeedbackScreenCapture.capture()` (`feedback-core`, no Compose needed) returns a capture of the current screen as a
   JPEG `LBFeedbackAttachment`, without opening the Activity. On Android, `LBFeedbackScreenCapture.install(application)` must
   have been called (`LBFeedback.install(application, ...)` does it). Pass the result to `addAttachment` or to your own
-  draft. Only the drawing runs on the main thread, the encoding does not.
+  draft. Only the capture runs on the main thread, the encoding does not.
 
 ### Opt-in triggers
 
@@ -219,4 +232,5 @@ Plane API facts to know:
   memory.
 - `LBFeedbackConfig.extras` must never carry user data.
 - Nothing is written to disk except the store (sent items and the reporter name).
-- The library has no log API and attaches no logs.
+- The library has no log API and attaches no logs. On Android, it only logs capture failures to Logcat (tag
+  `LBFeedback`), without any user data.
