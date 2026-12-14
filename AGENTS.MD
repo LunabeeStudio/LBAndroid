@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository overview
 
-LBAndroid (a.k.a. Lunabee Compose / Lunabee Android) is a multi-module Gradle library that publishes ~40+ artifacts to Maven Central under several `studio.lunabee.*` group IDs. Modules are split into:
+LBAndroid (a.k.a. Lunabee Compose / Lunabee Android) is a multi-module Gradle library that publishes ~40+ artifacts to Maven Central (batched) and the Lunabee Artifactory (every version, see `.lunabee/agents/wiki/build-and-publishing.md`) under several `studio.lunabee.*` group IDs. Modules are split into:
 
 - `compose/<name>` — Compose Android (or KMP) libraries (e.g. `core`, `theme`, `presenter`, `navigation`, `uifield/*`).
 - `common/<group>/<name>` — cross-platform / Android / Kotlin libraries (`logger`, `core`, `extension`, `ktor`, `loading`, `monitoring`, `test`, `bom`).

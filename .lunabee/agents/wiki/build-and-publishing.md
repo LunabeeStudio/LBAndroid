@@ -61,11 +61,13 @@ Related: [[architecture]] · [[common-libraries]] · [[presenter]] · [[synchron
 - Android/Java: `from(release|java)` + Dokka `javadoc` and `html-doc` jars (Dokka wired manually, Dokka#2956). KMP: one empty `javadoc` jar per publication (Dokka#1753). Bom: `javaPlatform` component.
 - POM: Apache-2.0, Lunabee Studio org, GitHub `LunabeeStudio/LBAndroid` SCM.
 - Signing: in-memory PGP from Gradle properties `signingKey` / `signingPassword`, only when `signingKey` set.
-- Flow: `maven-publish` writes to local staging repo `build/staging-deploy`; JReleaser (`mavenCentral` deployer, `https://central.sonatype.com/api/v1/publisher`, `active = RELEASE`) uploads it w/ `mavenCentralUsername` / `mavenCentralPassword`. GitHub release/tag disabled. `verifyPom = false` (jreleaser.github.io#85).
+- Repositories: `staging` (local `build/staging-deploy`, JReleaser input) and `artifactory` (`https://artifactory.lunabee.studio/artifactory/libs-release-local`, `libs-snapshot-local` for `-SNAPSHOT` versions, URL set in `afterEvaluate` because module sets `version` after plugin applied). Artifactory credentials: env `ARTIFACTORY_USER` / `ARTIFACTORY_API_KEY` (TeamCity project params), else Gradle properties `artifactoryUsername` / `artifactoryPassword`. Plain `publish` hits both → CI calls `publishAllPublicationsToArtifactoryRepository` or `publishAllPublicationsToStagingRepository` explicitly.
+- Hybrid release (Dec 2026, Maven Central publishing limits refused `feedback-plane` 1.0.1): every module version goes to Artifactory on each master push; Maven Central only gets batched releases, so intermediate versions can be Artifactory-only.
+- Central flow: `maven-publish` writes to local staging repo `build/staging-deploy`; JReleaser (`mavenCentral` deployer, `https://central.sonatype.com/api/v1/publisher`, `active = RELEASE`) uploads it w/ `mavenCentralUsername` / `mavenCentralPassword`. GitHub release/tag disabled. `verifyPom = false` (jreleaser.github.io#85).
 - **jreleaser#1746 workaround**: `applyMavenCentralRules = false` plus `artifactOverride { jar = false }` for `-iosarm64`, `-iossimulatorarm64`, `-macosarm64`, `-linuxx64`, `-mingwx64`, `-wasm-js`. Native and wasm targets produce klibs only; adding new native target to any module → add its override here (#299 fixed exactly this for desktop targets).
 - Android publications depend on `bundleReleaseAar`.
 - Root `build.gradle.kts` puts JReleaser plugin on buildscript classpath.
-- Consumers can resolve snapshots from `s01.oss.sonatype.org` (declared in `settings.gradle.kts`, documented in `README.md`).
+- Consumers add the Artifactory repo (anonymous read on `libs-release-local`, documented in `README.md`) to get versions not yet on Central. Consumers can resolve snapshots from `s01.oss.sonatype.org` (declared in `settings.gradle.kts`, documented in `README.md`).
 - Validate in another local project with `./gradlew publishToMavenLocal`.
 
 ## Utility tasks
@@ -85,5 +87,7 @@ Related: [[architecture]] · [[common-libraries]] · [[presenter]] · [[synchron
 
 ## CI
 
-- TeamCity project `LunabeeStudio_Android_LunabeeComposeAndroid` on `ci-android.lunabee.studio`; inspect with `teamcity` CLI. Pipeline config not stored in repo.
+- TeamCity project `LunabeeStudio_Android_LunabeeComposeAndroid` on `ci-android.lunabee.studio`; inspect with `teamcity` CLI. Pipeline config not stored in repo: jobs in `LunabeeStudio/TeamCity_Config` (`Android_LunabeeComposeAndroid_MavenCentralPublish.kt`), scripts in `LunabeeStudio/CI_Android` (`jreleaser_publish.py`).
+- Publishing jobs: each master push publishes unpublished versions to Artifactory (`--target=artifactory`), then tags and creates GitHub releases; a separate monthly/manual job publishes the current versions missing from Maven Central (`--target=central`).
+- Maven Central limits (https://central.sonatype.org/publish/maven-central-publishing-limits/): monthly per-organization caps on file count, release size, release count; past limit + 30-day grace → publish refused. JReleaser only logs `Unexpected error` after `Publishing deployment <id>`; real reason in `build/jreleaser/trace.log` on the agent or the Portal deployment page. Refused deployments stay `VALIDATED` in the Portal: drop them before retrying.
 - Dependency updates arrive as Renovate PRs.
