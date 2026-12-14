@@ -79,6 +79,7 @@ fun FeedbackDemoScreen() {
             Text("Attach a sample file")
         }
         Button(onClick = { FlagSecureActivity.startActivity(context) }) { Text("Open FLAG_SECURE screen") }
+        Button(onClick = { HardwareBitmapActivity.startActivity(context) }) { Text("Open hardware bitmap screen") }
         Button(
             onClick = {
                 val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
