@@ -70,7 +70,7 @@ class HardwareBitmapActivity : ComponentActivity() {
                         )
                         Text("Image drawn from a HARDWARE bitmap")
                     } else {
-                        Text("HARDWARE bitmaps need API 26")
+                        Text("No HARDWARE bitmap on this device")
                     }
                     Button(onClick = { LBFeedback.open(this@HardwareBitmapActivity) }) {
                         Text("Send feedback")
@@ -81,7 +81,7 @@ class HardwareBitmapActivity : ComponentActivity() {
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    private fun hardwareBitmap(): Bitmap {
+    private fun hardwareBitmap(): Bitmap? {
         val software = createBitmap(BitmapWidth, BitmapHeight)
         val paint = Paint().apply {
             shader = LinearGradient(
