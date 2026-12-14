@@ -21,6 +21,8 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import studio.lunabee.feedback.core.capture.LBFeedbackScreenCapture
 import studio.lunabee.feedback.core.config.LBFeedbackConfig
@@ -44,9 +46,9 @@ fun LBFeedback.install(
 }
 
 /**
- * Captures the activity currently on screen, then opens [LBFeedbackActivity]. Without a tracked activity, or when the
- * capture fails, it opens without a screenshot. The capture is encoded off the main thread and shows up in the form once
- * ready.
+ * Starts capturing the activity currently on screen, then opens [LBFeedbackActivity]. Without a tracked activity, or
+ * when the capture fails, it opens without a screenshot. The capture is encoded off the main thread and shows up in the
+ * form once ready.
  *
  * @param context any context
  * @param startOnList `true` to open on "My feedback" instead of the form
@@ -59,9 +61,16 @@ fun LBFeedback.open(context: Context, startOnList: Boolean = false) {
 internal fun Intent.withNewTaskIfNeeded(context: Context): Intent =
     if (context is Activity) this else addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+private var captureJob: Job? = null
+
+/**
+ * Starts the capture right away on the main thread, so it reads the activity on screen before another one starts.
+ */
 internal fun captureResumedActivity() {
     val graph = LBFeedback.graph()
+    captureJob?.cancel()
     graph.pending.screenshot.value = null
-    val bitmap = LBFeedbackScreenCapture.snapshot() ?: return
-    graph.scope.launch { graph.pending.screenshot.value = LBFeedbackScreenCapture.encode(bitmap) }
+    captureJob = graph.scope.launch(Dispatchers.Main.immediate) {
+        graph.pending.screenshot.value = LBFeedbackScreenCapture.capture()
+    }
 }

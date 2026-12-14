@@ -25,7 +25,8 @@ import studio.lunabee.feedback.core.model.LBFeedbackAttachment
 expect object LBFeedbackScreenCapture {
     /**
      * Captures the screen on top and returns it, or `null` when there is nothing to capture or the capture fails. Call it
-     * from the main thread: only the drawing happens there, the encoding does not.
+     * from the main thread: only the capture happens there, the encoding does not. On Android, a failure is logged with
+     * the tag `LBFeedback`.
      */
     suspend fun capture(): LBFeedbackAttachment?
 }
