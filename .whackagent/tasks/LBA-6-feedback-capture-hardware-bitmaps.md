@@ -1,6 +1,6 @@
 ---
 issue: LBA-6
-phase:
+phase: review
 type: bug
 wiki:
 note: Reported from RunMotion (internal build, Coil images on Home). RunMotion ships an app-side PixelCopy workaround to delete once this is released.
@@ -47,6 +47,8 @@ Decisions:
   covers it. If it returns a black frame with `SUCCESS`, secure windows (`FLAG_SECURE` set on the window attributes)
   try `drawToBitmap` first and PixelCopy second. The README states the behavior that ships. (afk assumption · to verify
   at code time)
+  Checked on the API 37 emulator: PixelCopy returns `SUCCESS` on `FlagSecureActivity` and the capture shows the secret
+  balance, so no secure-window special case ships.
 - **No new public API, patch bumps.** `capture()` keeps its signature and gains the PixelCopy path. `snapshot()` keeps
   its signature and its software drawing, since PixelCopy is asynchronous. Its KDoc says it fails on screens with
   hardware bitmaps and points to `capture()`. `feedback-ui` stops calling `snapshot()`. (afk assumption · semver rule in
@@ -74,25 +76,54 @@ Decisions:
 
 ## Acceptance criteria
 
-- [ ] In the demo, "Send feedback" from the hardware bitmap screen opens the form with the "Attach screenshot" switch,
+- [x] In the demo, "Send feedback" from the hardware bitmap screen opens the form with the "Attach screenshot" switch,
   and the preview shows that screen with the image.
-- [ ] In the demo, "Send feedback" from `FlagSecureActivity` still offers a screenshot showing the secret balance, or
+- [x] In the demo, "Send feedback" from `FlagSecureActivity` still offers a screenshot showing the secret balance, or
   the README says it no longer does.
-- [ ] The notification "Send feedback" tap still offers a screenshot of the screen behind it.
-- [ ] `LBFeedbackScreenCapture.capture()` returns an attachment on a screen with a hardware bitmap (API 26 and above).
-- [ ] When every capture attempt fails, Logcat shows a warning with tag `LBFeedback` naming the PixelCopy result or the
+- [x] The notification "Send feedback" tap still offers a screenshot of the screen behind it.
+- [x] `LBFeedbackScreenCapture.capture()` returns an attachment on a screen with a hardware bitmap (API 26 and above).
+- [x] When every capture attempt fails, Logcat shows a warning with tag `LBFeedback` naming the PixelCopy result or the
   exception.
-- [ ] A host test covers the fallback order: PixelCopy success, PixelCopy failure then draw, both failing, API below 26.
-- [ ] `snapshot()` KDoc says it fails on hardware bitmaps and points to `capture()`.
-- [ ] `common/feedback/README.md` describes the PixelCopy capture, the fallback, the FLAG_SECURE behavior that ships and
+- [x] A host test covers the fallback order: PixelCopy success, PixelCopy failure then draw, both failing, API below 26.
+- [x] `snapshot()` KDoc says it fails on hardware bitmaps and points to `capture()`.
+- [x] `common/feedback/README.md` describes the PixelCopy capture, the fallback, the FLAG_SECURE behavior that ships and
   the Logcat warning.
-- [ ] `CHANGELOG.MD` has a block for feedback-core 1.0.1, feedback-plane 1.0.1, feedback-ui 1.1.1 and the bom.
-- [ ] `./gradlew detekt -Pstudio.lunabee.detekt.skipDependencySorting` passes.
+- [x] `CHANGELOG.MD` has a block for feedback-core 1.0.1, feedback-plane 1.0.1, feedback-ui 1.1.1 and the bom.
+- [x] `./gradlew detekt -Pstudio.lunabee.detekt.skipDependencySorting` passes.
 
 ## Implementation
+
+Coded in session, 4 bricks.
+
+- `feedback-core` `LBFeedbackScreenCapture.android.kt`: `capture()` copies the window with `PixelCopy` (API 26+), falls
+  back to `drawToBitmap`, logs each failure with `Log.w` (tag `LBFeedback`). `snapshot()` keeps the software drawing,
+  logs its failure, KDoc points to `capture()`.
+- `feedback-core` `LBFeedbackCaptureAttempt.kt` (new): `LBFeedbackCaptureAttempt` result type and `captureFirst`, the
+  fallback order, free of Android types so a host test covers it.
+- `feedback-core` `androidHostTest/.../LBFeedbackCaptureAttemptTest.kt` (new): 4 tests.
+- `feedback-ui` `LBFeedbackAndroid.kt`: `captureResumedActivity()` launches `capture()` on `Dispatchers.Main.immediate`,
+  cancels a previous capture still running. Serves `open`, shake and notification.
+- `demo-compose`: `HardwareBitmapActivity` (new), button on `FeedbackDemoScreen`, manifest entry.
+- `common/feedback/README.md` (new "Screen capture" section), `CHANGELOG.MD`, `AndroidConfig.kt` (feedback-core 1.0.1,
+  feedback-plane 1.0.1, feedback-ui 1.1.1, bom 4.23.1).
+
+Build: `./gradlew :feedback-core:assemble :feedback-ui:assemble :feedback-plane:assemble :demo-compose:assembleDebug` ✅,
+no new warning in changed files. Tests: `testAndroidHostTest` on feedback-core (27), feedback-plane (16), feedback-ui
+(15) ✅. Tools: detekt ✅ (one `ReturnCount` on `copy` fixed).
 
 ## Review
 
 ## Verification
+
+Run by the agent on the API 37 emulator, demo debug build. The form window is `FLAG_SECURE`, so the previews were read
+on a local build without that flag, reverted before commit.
+
+- ✅ Hardware bitmap screen → "Send feedback": switch shown, preview shows the gradient image. No `LBFeedback` warning.
+- ✅ `FlagSecureActivity` → "Send feedback": preview shows "Secret balance: 1 234,56 EUR". PixelCopy succeeded.
+- ✅ Notification tap over the hardware bitmap screen: switch shown, preview shows the screen.
+- ✅ Notification tap with the app in background on the hardware bitmap screen: Logcat shows
+  `PixelCopy refused the window` (`Window doesn't have a backing surface!`), `drawToBitmap failed`
+  (`Software rendering doesn't support hardware bitmaps`), `Screen capture failed, no screenshot`. Form opens without
+  the switch.
 
 ## Feedback
