@@ -28,6 +28,7 @@ import android.view.PixelCopy
 import android.view.View
 import android.view.Window
 import androidx.annotation.RequiresApi
+import androidx.core.graphics.createBitmap
 import androidx.core.view.drawToBitmap
 import kotlinx.coroutines.suspendCancellableCoroutine
 import studio.lunabee.feedback.core.model.LBFeedbackAttachment
@@ -104,7 +105,7 @@ actual object LBFeedbackScreenCapture {
         if (decorView.width == 0 || decorView.height == 0) {
             return LBFeedbackCaptureAttempt.Failed(reason = "PixelCopy skipped, the window has no size")
         }
-        val bitmap = Bitmap.createBitmap(decorView.width, decorView.height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(decorView.width, decorView.height)
         return try {
             val result = suspendCancellableCoroutine<Int> { continuation ->
                 PixelCopy.request(window, bitmap, { continuation.resume(it) }, Handler(Looper.getMainLooper()))

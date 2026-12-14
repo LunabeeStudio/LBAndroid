@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
 import studio.lunabee.feedback.ui.LBFeedback
 import studio.lunabee.feedback.ui.open
 
@@ -81,7 +82,7 @@ class HardwareBitmapActivity : ComponentActivity() {
 
     @RequiresApi(Build.VERSION_CODES.O)
     private fun hardwareBitmap(): Bitmap {
-        val software = Bitmap.createBitmap(BitmapWidth, BitmapHeight, Bitmap.Config.ARGB_8888)
+        val software = createBitmap(BitmapWidth, BitmapHeight)
         val paint = Paint().apply {
             shader = LinearGradient(
                 0f,
