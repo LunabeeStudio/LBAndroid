@@ -86,12 +86,12 @@ object AndroidConfig {
     const val PARSE_KTOR_VERSION: String = "1.1.0"
     const val PARSE_KTOR_TEST_VERSION: String = PARSE_KTOR_VERSION
     const val LOADING_VERSION: String = "4.10.1"
-    const val FEEDBACK_CORE_VERSION: String = "1.0.0"
+    const val FEEDBACK_CORE_VERSION: String = "1.0.1"
     const val FEEDBACK_PLANE_VERSION: String = FEEDBACK_CORE_VERSION
-    const val FEEDBACK_UI_VERSION: String = "1.1.0"
+    const val FEEDBACK_UI_VERSION: String = "1.1.1"
     const val MIGRATION_CORE_VERSION: String = "1.0.0"
     const val MIGRATION_DATASTORE_VERSION: String = MIGRATION_CORE_VERSION
-    const val PLATFORM_VERSION: String = "4.23.0"
+    const val PLATFORM_VERSION: String = "4.23.1"
     const val EXTENSIONS_ANDROID_VERSION: String = "4.9.0"
     const val MONITORING_CORE_VERSION: String = "4.10.0"
     const val MONITORING_KTOR_VERSION: String = MONITORING_CORE_VERSION

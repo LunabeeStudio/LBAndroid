@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres    
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-14
+
+```
+Feedback Core 1.0.1
+Feedback Plane 1.0.1
+Feedback UI 1.1.1
+bom 4.23.1
+```
+
+- Fix the Android screen capture on screens that draw a hardware bitmap (`Bitmap.Config.HARDWARE`, the default of Coil
+  and Glide on API 26 and above). `LBFeedback.open`, the notification and `LBFeedbackScreenCapture.capture()` now copy
+  the window with `PixelCopy` on API 26 and above, and fall back to `View.drawToBitmap` when the copy fails or below
+  API 26. Before, the form opened without a screenshot
+- A failed capture is logged to Logcat with the tag `LBFeedback`, with the reason and the exception, instead of being
+  dropped silently
+- `LBFeedbackScreenCapture.snapshot()` keeps drawing in software and still returns `null` on a screen with a hardware
+  bitmap. Use `capture()` instead
+- `feedback-plane` only moves to the new version
+- Demo: new "Open hardware bitmap screen" entry in the feedback demo
+
 ## 2026-12-02
 
 ```
