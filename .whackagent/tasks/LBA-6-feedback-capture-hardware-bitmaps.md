@@ -1,6 +1,6 @@
 ---
 issue: LBA-6
-phase: review
+phase: validated
 type: bug
 wiki: [feedback, compose-ui]
 note: Reported from RunMotion (internal build, Coil images on Home). RunMotion ships an app-side PixelCopy workaround to delete once this is released.
@@ -132,6 +132,27 @@ Round 1: 2 findings, both confirmed and fixed.
 Round 2: verdict clean. Withdrawn 0, disputed 0.
 
 Autofix touched only file layout and tests, no runtime behavior. Wiki: `feedback.md`, `compose-ui.md` updated.
+
+### validation 2 · 2026-12-14
+
+Scope: the whole ticket diff, after feedback round 1. Modules and topics are the same as in the first validation.
+Recomposition did not match the changed lines.
+
+Tools: detekt ✅, build (feedback modules + demo) ✅, host tests ✅ (core 28, plane 16, ui 15). No new warning.
+
+LENSES: style ✓ · elegance ✓ · structure ✓ · correctness ✓ · concurrency ✓
+
+Round 1: 1 finding, confirmed and fixed.
+- 🟡 [correctness] `HardwareBitmapActivity.kt:98`: `Bitmap.copy` can return null, and the non-null return type would
+  throw an NPE in `onCreate`. Fixed: `hardwareBitmap()` returns `Bitmap?`.
+
+Round 2: 1 finding on the fix, confirmed and fixed.
+- 🟡 [correctness] `HardwareBitmapActivity.kt:73`: a failed copy on API 26 and above showed "HARDWARE bitmaps need
+  API 26". Fixed: the text is now "No HARDWARE bitmap on this device".
+
+Round 3: verdict clean. Withdrawn 0, disputed 0.
+
+The autofix changed only the demo, after your test. Wiki: no change needed.
 
 ## Verification
 
