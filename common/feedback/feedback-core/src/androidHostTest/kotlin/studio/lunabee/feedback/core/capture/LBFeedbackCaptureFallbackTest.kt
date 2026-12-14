@@ -21,7 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-class LBFeedbackCaptureAttemptTest {
+class LBFeedbackCaptureFallbackTest {
     private val copyFailure = LBFeedbackCaptureAttempt.Failed(reason = "PixelCopy failed with ERROR_SOURCE_NO_DATA")
     private val drawFailure = LBFeedbackCaptureAttempt.Failed(
         reason = "drawToBitmap failed",
@@ -76,18 +76,26 @@ class LBFeedbackCaptureAttemptTest {
     }
 
     @Test
-    fun withoutCopyOnlyDrawRuns() = runTest {
+    fun withoutCopyDrawIsTheOnlyAttempt() = runTest {
         val failures = mutableListOf<LBFeedbackCaptureAttempt.Failed>()
 
-        val drawn = captureFirst(
+        val result = captureFirst(
             copy = null,
             draw = { LBFeedbackCaptureAttempt.Captured("drawn") },
             onFailed = failures::add,
         )
-        val failed = captureFirst<String>(copy = null, draw = { drawFailure }, onFailed = failures::add)
 
-        assertEquals("drawn", drawn)
-        assertNull(failed)
+        assertEquals("drawn", result)
+        assertEquals(emptyList(), failures)
+    }
+
+    @Test
+    fun withoutCopyDrawFailureIsReportedAndResultIsNull() = runTest {
+        val failures = mutableListOf<LBFeedbackCaptureAttempt.Failed>()
+
+        val result = captureFirst<String>(copy = null, draw = { drawFailure }, onFailed = failures::add)
+
+        assertNull(result)
         assertEquals(listOf(drawFailure), failures)
     }
 }

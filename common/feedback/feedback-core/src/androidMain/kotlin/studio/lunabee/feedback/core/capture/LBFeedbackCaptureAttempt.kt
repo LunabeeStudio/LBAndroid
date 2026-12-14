@@ -24,28 +24,3 @@ internal sealed interface LBFeedbackCaptureAttempt<out T : Any> {
 
     data class Failed(val reason: String, val cause: Throwable? = null) : LBFeedbackCaptureAttempt<Nothing>
 }
-
-/**
- * Tries [copy] (PixelCopy, `null` below API 26), then [draw] (software drawing), and returns the first capture.
- * Each failed attempt is passed to [onFailed]. Returns `null` when every attempt fails.
- */
-internal suspend fun <T : Any> captureFirst(
-    copy: (suspend () -> LBFeedbackCaptureAttempt<T>)?,
-    draw: () -> LBFeedbackCaptureAttempt<T>,
-    onFailed: (LBFeedbackCaptureAttempt.Failed) -> Unit,
-): T? {
-    if (copy != null) {
-        when (val copied = copy()) {
-            is LBFeedbackCaptureAttempt.Captured -> return copied.value
-            is LBFeedbackCaptureAttempt.Failed -> onFailed(copied)
-        }
-    }
-    return when (val drawn = draw()) {
-        is LBFeedbackCaptureAttempt.Captured -> drawn.value
-
-        is LBFeedbackCaptureAttempt.Failed -> {
-            onFailed(drawn)
-            null
-        }
-    }
-}
