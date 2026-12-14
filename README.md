@@ -83,7 +83,19 @@ You just have to clone the project. There are demo apps to visualize the library
 
 ### Using it
 
-All modules of this library are available on Maven central. You can access Snapshot version by using
+All modules of this library are available on Maven central. Maven Central receives batched releases, so the latest
+version of a module can first be available on the Lunabee Artifactory only:
+
+```
+maven {
+    url = uri("https://artifactory.lunabee.studio/artifactory/libs-release-local/")
+    mavenContent {
+        includeGroupAndSubgroups("studio.lunabee")
+    }
+}
+```
+
+You can access Snapshot version by using
 
 ```
 maven {
@@ -91,7 +103,7 @@ maven {
 }
 ```
 
-Only authorized developers with access to Sonatype will be able to publish the library on Maven central, or on the Snapshots repository.
+Only authorized developers with access to Sonatype or to the Lunabee Artifactory will be able to publish the library.
 
 ## Contributing
 
