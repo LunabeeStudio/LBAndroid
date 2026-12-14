@@ -1,8 +1,8 @@
 ---
 issue: LBA-6
-phase: review
+phase: validated
 type: bug
-wiki:
+wiki: [feedback, compose-ui]
 note: Reported from RunMotion (internal build, Coil images on Home). RunMotion ships an app-side PixelCopy workaround to delete once this is released.
 created: 2026-12-14
 ---
@@ -98,9 +98,9 @@ Coded in session, 4 bricks.
 - `feedback-core` `LBFeedbackScreenCapture.android.kt`: `capture()` copies the window with `PixelCopy` (API 26+), falls
   back to `drawToBitmap`, logs each failure with `Log.w` (tag `LBFeedback`). `snapshot()` keeps the software drawing,
   logs its failure, KDoc points to `capture()`.
-- `feedback-core` `LBFeedbackCaptureAttempt.kt` (new): `LBFeedbackCaptureAttempt` result type and `captureFirst`, the
+- `feedback-core` `LBFeedbackCaptureAttempt.kt` (new): result type. `LBFeedbackCaptureFallback.kt` (new): `captureFirst`, the
   fallback order, free of Android types so a host test covers it.
-- `feedback-core` `androidHostTest/.../LBFeedbackCaptureAttemptTest.kt` (new): 4 tests.
+- `feedback-core` `androidHostTest/.../LBFeedbackCaptureFallbackTest.kt` (new): 5 tests.
 - `feedback-ui` `LBFeedbackAndroid.kt`: `captureResumedActivity()` launches `capture()` on `Dispatchers.Main.immediate`,
   cancels a previous capture still running. Serves `open`, shake and notification.
 - `demo-compose`: `HardwareBitmapActivity` (new), button on `FeedbackDemoScreen`, manifest entry.
@@ -112,6 +112,26 @@ no new warning in changed files. Tests: `testAndroidHostTest` on feedback-core (
 (15) ✅. Tools: detekt ✅ (one `ReturnCount` on `copy` fixed).
 
 ## Review
+
+### validation · 2026-12-14
+
+Modules: skill:lunabee-android:android-development, style.md, elegance.md, testing.md, architecture-global.md,
+architecture-package.md, compose.md. Topic: concurrency (kotlin-concurrency-review). Recomposition topic did not match
+the diff.
+
+Tools: detekt ✅, build (feedback modules + demo) ✅, host tests ✅. No new warning in changed files.
+
+LENSES: style ✓ · elegance ✓ · structure ✓ · correctness ✓ · concurrency ✓
+
+Round 1: 2 findings, both confirmed and fixed.
+- 🟡 [style] `LBFeedbackCaptureAttempt.kt`: `captureFirst` lived in the result type's file, and its test was named
+  after the type. Fixed: moved to `LBFeedbackCaptureFallback.kt`, test renamed `LBFeedbackCaptureFallbackTest`.
+- 🟡 [style] `withoutCopyOnlyDrawRuns` tested two behaviors with one shared list. Fixed: split into
+  `withoutCopyDrawIsTheOnlyAttempt` and `withoutCopyDrawFailureIsReportedAndResultIsNull`.
+
+Round 2: verdict clean. Withdrawn 0, disputed 0.
+
+Autofix touched only file layout and tests, no runtime behavior. Wiki: `feedback.md`, `compose-ui.md` updated.
 
 ## Verification
 
