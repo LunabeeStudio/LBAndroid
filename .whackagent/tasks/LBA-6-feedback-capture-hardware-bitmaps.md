@@ -1,6 +1,6 @@
 ---
 issue: LBA-6
-phase: validated
+phase: review
 type: bug
 wiki: [feedback, compose-ui]
 note: Reported from RunMotion (internal build, Coil images on Home). RunMotion ships an app-side PixelCopy workaround to delete once this is released.
@@ -146,4 +146,20 @@ on a local build without that flag, reverted before commit.
   (`Software rendering doesn't support hardware bitmaps`), `Screen capture failed, no screenshot`. Form opens without
   the switch.
 
+Round 1: manual validation, not run by agent.
+
 ## Feedback
+
+### Round 1 — 2026-12-14
+
+Asked: PR review comment from Danger (Android Lint `UseKtx`) on `HardwareBitmapActivity.kt:84`: "Use the KTX function
+createBitmap instead?"
+
+Triage: adjustment. The claim holds: line 84 called `Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)`.
+`LBFeedbackScreenCapture.copy` made the same call, so it changed too.
+
+Changed: both calls now use `androidx.core.graphics.createBitmap(width, height)`, which defaults to `ARGB_8888`. No
+behavior change. Acceptance criteria unchanged.
+
+Build ✅, host tests ✅, detekt ✅, no new warning. Review: deferred to /wa-validate. Verify: manual validation, not run
+by agent.
