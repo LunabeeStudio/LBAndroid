@@ -34,7 +34,7 @@ In-app feedback for Android + iOS under `common/feedback/`, group `studio.lunabe
   - Android `Context.lbFeedbackStore()` (process-wide `preferencesDataStore`); iOS `lbFeedbackStore()` singleton, file in **Application Support** dir (not Documents).
   - **Only disk write of the whole library.** Drafts, screenshots, files stay in memory.
 - **`LBFeedbackScreenCapture`** (expect object, in core so own-UI apps capture without Compose) → JPEG `LBFeedbackAttachment` or `null`.
-  - Android: `install(application)` tracks resumed activity (`ActivityLifecycleCallbacks`, `WeakReference`). `snapshot()` = `decorView.drawToBitmap()` on main thread; `encode` off main, downscale until ≤ 4.5 MB. Activities implementing `LBFeedbackCaptureExcluded` (the feedback Activity) never tracked; `isExcludedActivityResumed` lets shake trigger skip while form open.
+  - Android: `install(application)` tracks resumed activity (`ActivityLifecycleCallbacks`, `WeakReference`). `capture()` = `PixelCopy.request(window)` on API 26+ (`suspendCancellableCoroutine`, main-looper handler), fallback `decorView.drawToBitmap()` when copy fails or below 26; order in `captureFirst` (`LBFeedbackCaptureFallback.kt`, host-tested with fakes). Each failed attempt → `Log.w` tag `LBFeedback` (reason + exception), then `Screen capture failed, no screenshot`. `snapshot()` = sync software draw only, fails on `Bitmap.Config.HARDWARE` (Coil/Glide default) → kept for compat, KDoc points to `capture()`. `encode` off main, downscale until ≤ 4.5 MB. Activities implementing `LBFeedbackCaptureExcluded` (the feedback Activity) never tracked; `isExcludedActivityResumed` lets shake trigger skip while form open.
   - iOS: key window `drawViewHierarchyInRect` → JPEG; `null` when no key window or over 5 MB.
 
 ## Plane intake — `feedback-plane`
@@ -73,9 +73,9 @@ In-app feedback for Android + iOS under `common/feedback/`, group `studio.lunabe
 - `LBFeedback.install(application, …)` = `install` + `LBFeedbackScreenCapture.install`.
 - `LBFeedback.open(context, startOnList)`: draw resumed activity on main thread, encode async (form shows it when ready), start `LBFeedbackActivity` (`NEW_TASK` when context not an Activity). No tracked activity / failed draw → opens without screenshot.
 - `LBFeedbackActivity`: library manifest, not exported, `adjustResize`, `enableEdgeToEdge()` (bar icons follow system mode), `Theme.LBFeedback` (platform theme, `values-night` window background = M3 baseline background, no white flash before Compose), `FLAG_SECURE` set before `setContent`, `LBFeedbackCaptureExcluded`. Form column `consumeWindowInsets(padding).imePadding()` — nav-bar inset not counted twice above keyboard.
-- **FLAG_SECURE rationale**: `drawToBitmap` draws app's own views → capture **works on FLAG_SECURE screens** (demo `FlagSecureActivity` proves it). So form may display secure content → form window itself secure (hidden in recents, not screen-capturable). Capture misses `SurfaceView`, video, separate windows (dialogs, popups).
+- **FLAG_SECURE rationale**: PixelCopy reads app's own window buffer (and `drawToBitmap` draws app's own views) → capture **works on FLAG_SECURE screens** (demo `FlagSecureActivity` proves it, PixelCopy `SUCCESS` checked on API 37). So form may display secure content → form window itself secure (hidden in recents, not screen-capturable). Capture misses `SurfaceView`, video, separate windows (dialogs, popups).
 - Opt-in triggers, both off unless app calls them:
-  - `LBFeedbackNotification.show/hide`: ongoing notification, own channel, IMMUTABLE PendingIntent with capture extra → Activity captures in first `onCreate`. App must hold `POST_NOTIFICATIONS` on API 33+; library never asks, shows nothing otherwise. Tap while app backgrounded → tracked activity stopped, capture may be blank / skipped.
+  - `LBFeedbackNotification.show/hide`: ongoing notification, own channel, IMMUTABLE PendingIntent with capture extra → Activity captures in first `onCreate`. `captureResumedActivity()` launches `capture()` on `Dispatchers.Main.immediate` (PixelCopy request issued before `startActivity`), cancels previous capture job. App must hold `POST_NOTIFICATIONS` on API 33+; library never asks, shows nothing otherwise. Tap while app backgrounded → tracked window has no surface, PixelCopy throws `Window doesn't have a backing surface!` → fallback draw; screen with hardware bitmap → no screenshot (logged).
   - `LBFeedbackShakeTrigger.enable/disable`: accelerometer, foreground only (`ProcessLifecycleOwner`), 2.7 g, 1 s debounce, ignored while form resumed. Never in app that already uses shake (oneSafe shake-to-lock).
 - Gallery: `PickVisualMedia` → no permission.
 
@@ -89,7 +89,7 @@ In-app feedback for Android + iOS under `common/feedback/`, group `studio.lunabe
 - Token ships inside app → dev / beta builds only, never store build. Leak → rotate by hand in Plane. 401 still shows clear error.
 - Nothing written to disk except store (sent items + reporter name). Screenshot + files memory only.
 - Screenshot off by default, previewed, redactable.
-- `LBFeedbackConfig.extras` and app-attached files reach Plane as is → **never user data**. Library has no log API, attaches no logs itself.
+- `LBFeedbackConfig.extras` and app-attached files reach Plane as is → **never user data**. Library has no log API, attaches no logs itself; Android logs only capture failures to Logcat (tag `LBFeedback`).
 - All user text escaped in `description_html`.
 - Feedback window `FLAG_SECURE` + never captured itself.
 - API key never sent to presigned storage URL.
