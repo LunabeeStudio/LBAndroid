@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres    
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-15
+
+```
+monitoring 4.10.1
+bom 4.23.2
+```
+
+- Fix `LBKtorMonitoring` recording every response body whole, like `OkHttpMonitoringInterceptor` before 4.9.2. It now
+  records only textual bodies (`text/*`, JSON, XML, form), capped at 100 kB and re-read from the saved response; other
+  bodies, and bodies without a `Content-Type`, are stored as a `<body not recorded: content/type>` placeholder. The
+  recorded size is still the whole body size. The cap keeps rows under the Android CursorWindow limit, which made the monitoring list empty after one
+  multi-MB response
+- Fix `LBKtorMonitoring` failing streamed calls (`prepareGet { }.execute { }`) with `DoubleReceiveException`: the plugin
+  read the body before the caller. A streamed body is now left to the caller and stored as a
+  `<body not recorded: streamed>` placeholder
+- `monitoring-core`, `monitoring-okhttp` and `monitoring-room` only move to the new version
+
 ## 2026-12-14
 
 ```
