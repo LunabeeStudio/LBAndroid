@@ -34,5 +34,12 @@ kotlin {
             implementation(projects.ktorCore)
             implementation(projects.monitoringCore)
         }
+        commonTest.dependencies {
+            implementation(project.dependencies.platform(libs.kotlinxCoroutinesBom))
+
+            implementation(libs.kotlinTest)
+            implementation(libs.kotlinxCoroutinesTest)
+            implementation(libs.ktorClientMock)
+        }
     }
 }
