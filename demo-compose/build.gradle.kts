@@ -123,6 +123,7 @@ dependencies {
 
     ksp(libs.androidxRoomCompiler)
     ksp(libs.hiltAndroidCompiler)
+    ksp(libs.kotlinMetadataJvm)
     ksp(projects.compose.presenterHiltKsp)
     ksp(projects.compose.presenterKoinKsp)
 
