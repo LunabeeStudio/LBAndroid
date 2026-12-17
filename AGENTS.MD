@@ -48,6 +48,18 @@ Per-module versions live as `LBC*_VERSION` / `*_VERSION` constants in `buildSrc/
 ./gradlew setAllSnapshotVersion             # bulk-set snapshot version on all published modules
 ```
 
+At Lunabee, `./dev` wraps these with output cut to errors and the result, and adds the demo apps:
+
+```bash
+./dev                                       # dashboard; ./dev --help lists the commands
+./dev android | ios | web                   # demo-compose, libsIosDemo, demo-wasm; then logs, stop, clear (not for web)
+./dev test ktor-core compose:core           # tests of some modules, by Gradle path without the first colon
+./dev lint --fix                            # detekt, always with the dependency sorting check
+./dev publish-local ktor-core               # publishToMavenLocal, every module by default
+```
+
+It is a small Python CLI in `tools/cli` (`cd tools/cli && uv run pytest`), on the private [devkit](https://github.com/LunabeeStudio/lb-cli/tree/main/devkit). It reads the modules from `settings.gradle.kts`. Contributors without access use the Gradle commands.
+
 To bump the Gradle wrapper: `./gradlew wrapper --gradle-version latest` (distributionType is pinned to `ALL`).
 
 ## CI

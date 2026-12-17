@@ -81,6 +81,9 @@ found [here](https://www.notion.so/lunabeestudio/Lunabee-Compose-library-42f4d91
 
 You just have to clone the project. There are demo apps to visualize the library modules.
 
+`./gradlew :demo-compose:installDebug` installs the Android one. `./dev` is our internal dev CLI: it needs `uv` and access to a
+private Lunabee repository, and nothing in the build depends on it.
+
 ### Using it
 
 All modules of this library are available on Maven central. Maven Central receives batched releases, so the latest

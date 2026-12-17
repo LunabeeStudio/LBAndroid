@@ -16,7 +16,7 @@ Related: [[build-and-publishing]] · [[presenter]] · [[synchronization]] · [[c
 | `demo-wasm/` | Compose Multiplatform for Web demo (`wasmJs` browser executable): Log, HTTP, Sync buttons over `logger-kermit`, `ktor-*`, `synchronization-remote`. Unpublished. Run `./gradlew :demo-wasm:wasmJsBrowserDevelopmentRun`. |
 | `ios-demo/` + `libsIosDemo/` | KMP target building static `iosDemo` framework, consumed by `libsIosDemo` Xcode project. |
 | `buildSrc/`, `build-logic/` | Convention plugins — see [[build-and-publishing]]. |
-| `tools/` | One-off scripts (e.g. `presenter_migration_1.8.0.py`). |
+| `tools/` | `cli/` = `./dev`, dev CLI (Python, uv, private `devkit`): demo apps, tests, detekt, publish to Maven local. Plus one-off scripts (e.g. `presenter_migration_1.8.0.py`). |
 
 ## How modules are included
 

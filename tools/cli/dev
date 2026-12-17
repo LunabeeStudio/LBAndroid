@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Shared launcher, copied from lb-cli/devkit/launcher/dev: change it there first.
+self=$0
+while [ -L "$self" ]; do
+    link=$(readlink "$self")
+    case $link in
+        /*) self=$link ;;
+        *) self=$(dirname "$self")/$link ;;
+    esac
+done
+cli=$(cd "$(dirname "$self")" && pwd)
+
+command -v uv >/dev/null 2>&1 || {
+    echo "dev: uv not found: brew install uv" >&2
+    exit 1
+}
+
+if ! problem=$(uv sync --quiet --project "$cli" 2>&1); then
+    echo "$problem" >&2
+    case $problem in
+        *LunabeeStudio/lb-cli*)
+            echo "dev: could not fetch devkit from LunabeeStudio/lb-cli (private)." >&2
+            echo "dev: check your network, then \`ssh -T git@github.com\`, then ask for read access to lb-cli." >&2
+            ;;
+        *) echo "dev: could not install the CLI, see above" >&2 ;;
+    esac
+    exit 1
+fi
+
+if [ -n "$DEVKIT_PATH" ]; then
+    exec uv run --quiet --no-sync --project "$cli" --with-editable "$DEVKIT_PATH" dev "$@"
+fi
+exec uv run --quiet --no-sync --project "$cli" dev "$@"
