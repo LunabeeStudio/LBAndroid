@@ -32,7 +32,7 @@ wheels = [
 [[package]]
 name = "devkit"
 version = "1.0.0"
-source = { git = "ssh://git@github.com/LunabeeStudio/lb-cli?subdirectory=devkit&rev=459d3f1f34d47f8bfdca2b35f022aca08b70d148#459d3f1f34d47f8bfdca2b35f022aca08b70d148" }
+source = { git = "ssh://git@github.com/LunabeeStudio/lb-cli?subdirectory=devkit&tag=devkit-v1.0.0#36690c823ef488bce8961dd1b758c0d05578f83d" }
 dependencies = [
     { name = "rich" },
     { name = "textual" },
@@ -63,7 +63,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "devkit", git = "ssh://git@github.com/LunabeeStudio/lb-cli?subdirectory=devkit&rev=459d3f1f34d47f8bfdca2b35f022aca08b70d148" }]
+requires-dist = [{ name = "devkit", git = "ssh://git@github.com/LunabeeStudio/lb-cli?subdirectory=devkit&tag=devkit-v1.0.0" }]
 
 [package.metadata.requires-dev]
 dev = [
