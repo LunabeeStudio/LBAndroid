@@ -2141,7 +2141,7 @@ def report_on_pr(config, pr, kind, text):
 
 
 def sprint_pr(config, pr):
-    """A PR from a sprint branch lands a sprint, not a ticket."""
+    """A PR from a sprint branch moves its sprint's root, not a ticket."""
     return bool(config["sprint_prefix"]) and pr["head"]["ref"].startswith(config["sprint_prefix"])
 
 
@@ -2166,8 +2166,6 @@ def pr_ticket(board, pr):
                      f"#{pr['number']} names {', '.join(found)} ({why}): a PR moves exactly one ticket")
         return None, f"{why} names {', '.join(found)}: a PR moves exactly one ticket"
     if not found:
-        if sprint_pr(board.config, pr):
-            return None, why
         return None, f"{pr['head']['ref']} and the title name no {board.config['project_key']}-<n> ticket, the body links no card"
     return found[0], why
 
@@ -2218,13 +2216,71 @@ def run_report(body):
     return re.sub(r"</?details>", "", text).strip()
 
 
+def hook_sprint_pr(board, pr, action):
+    """PR from sprint branch `<prefix><name>`: moves the sprint's open root, never a ticket its title or body names.
+    opened / reopened / edited → review · ready_for_review → ✅ comment · merged → done · closed unmerged → todo, unless
+    another open PR keeps it going. A root has no claim, spec or assignee to handle. Every event adds the PR as a link
+    on the root. A column outside the six states is a human's: only the merge leaves it."""
+    config = board.config
+    head = pr["head"]["ref"]
+    name = head[len(config["sprint_prefix"]):]
+    root = board.open_sprint(name)
+    if not root:
+        return {"action": "none", "reason": f"sprint PR ({head}), no open sprint {name!r}"}
+    ticket = board.to_ticket(board.item(root))
+    elsewhere = board.other_repo(ticket)
+    if elsewhere:
+        return {"ticket": root, "action": "none", "reason": f"{root} belongs to {elsewhere}, not {config['repo_label']}"}
+    linked = board.link_pr(root, pr["number"], pr["title"], pr["html_url"])
+    link = f"[#{pr['number']}]({pr['html_url']})"
+    found = f"#{pr['number']} → sprint {name} ({root})" + (", PR linked on the card" if linked else "")
+    none = lambda reason: {"ticket": root, "action": "none", "reason": f"{reason} ({found})"}
+    state = ticket["state"]
+
+    if action == "closed" and pr.get("merged"):
+        board.close_sprint(root, f"{link} merged `{head}` into `{pr['base']['ref']}`")
+        return {"ticket": root, "action": "sprint landed", "reason": f"#{pr['number']} merged {head}"}
+    if not state:
+        return none(f"card in column {ticket['column']!r}, not a board state: untouched")
+
+    if action in ("opened", "reopened", "edited"):
+        if pr["state"] != "open" or state == "review":
+            return none(f"{action}, PR {pr['state']}, card in {state}")
+        board.set_state(ticket, "review")
+        draft = "draft " if pr.get("draft") else ""
+        board.comment(root, f"🔀 **review** — {draft}{link} → `{pr['base']['ref']}`")
+        return {"ticket": root, "action": f"{state} → review", "reason": f"{action} ({found})"}
+
+    if action == "ready_for_review":
+        board.comment(root, f"✅ **ready** — {link} ready to merge")
+        return {"ticket": root, "action": "commented ready", "reason": found}
+
+    if action == "closed":
+        if state != "review":
+            return none(f"closed unmerged, card in {state}")
+        other = other_open_pr(board, root, pr["number"])
+        if other:
+            return none(f"closed unmerged, #{other} still open for the sprint")
+        board.set_state(ticket, "todo")
+        board.comment(root, f"↩️ **todo** — {link} closed unmerged")
+        return {"ticket": root, "action": "review → todo", "reason": f"closed ({found})"}
+
+    return none(f"no sprint rule for {action}")
+
+
+def other_open_pr(board, number, closed):
+    """Another PR linked on the card and still open: PR <closed> was superseded. None without one."""
+    return next((other for other in board.linked_prs(number) if other != closed
+                 and rest("GET", f"repos/{board.config['repo']}/pulls/{other}")["state"] == "open"), None)
+
+
 def hook_pull_request(board, payload):
     """PR events → review / done / back:
     opened / reopened → review (drops coding + grilling claims) · edited → review when the card still sits in todo /
     grilled (ticket named late) · ready_for_review → ✅ comment, converted_to_draft → nothing · synchronize with a
     coding claim → review (end of a coding round), without one → nothing (claiming is optional) · review on an
     unassigned card → the round's claimer assigned · merged → done, every assignee removed, run report posted, sprint
-    root closed when the sprint has no branch and its last ticket landed · sprint branch merged → sprint root closed ·
+    root closed when the sprint has no branch and its last ticket landed · sprint branch PR → hook_sprint_pr ·
     closed unmerged → grilled when the head holds the spec, else todo, unless a coding claim or another open PR keeps
     the ticket going · another repository's ticket (shared board) → PR linked on its card, nothing else. Every
     event adds the PR as a link on the card. A column outside the six states is a human's: untouched, unless a coding
@@ -2234,18 +2290,12 @@ def hook_pull_request(board, payload):
     action = payload.get("action")
     if (pr["head"].get("repo") or {}).get("full_name") != pr["base"]["repo"]["full_name"]:
         return {"action": "none", "reason": "pull request from a fork"}
+    if sprint_pr(config, pr):
+        return hook_sprint_pr(board, pr, action)
     number, why = pr_ticket(board, pr)
     link = f"[#{pr['number']}]({pr['html_url']})"
     if number is None:
-        prefix, head = config["sprint_prefix"], pr["head"]["ref"]
-        if not (sprint_pr(config, pr) and action == "closed" and pr.get("merged")):
-            return {"action": "none", "reason": why}
-        name = head[len(prefix):]
-        root = board.open_sprint(name)
-        if not root:
-            return {"action": "none", "reason": f"sprint branch {head} merged, no open sprint {name!r}"}
-        board.close_sprint(root, f"{link} merged `{head}` into `{pr['base']['ref']}`")
-        return {"ticket": root, "action": "sprint landed", "reason": f"#{pr['number']} merged {head}"}
+        return {"action": "none", "reason": why}
     try:
         ticket = board.get(number)
     except Failure as failure:  # sprint root, lb-ignore, unknown card: nothing to move
@@ -2350,9 +2400,9 @@ def hook_pull_request(board, payload):
             return none("closed unmerged, card in done")
         if claim_held(config, number, "coding"):
             return none("closed unmerged while a coding claim is held")
-        for other in board.linked_prs(number):
-            if other != pr["number"] and rest("GET", f"repos/{config['repo']}/pulls/{other}")["state"] == "open":
-                return none(f"closed unmerged, #{other} still open for the ticket")
+        other = other_open_pr(board, number, pr["number"])
+        if other:
+            return none(f"closed unmerged, #{other} still open for the ticket")
         back = "grilled" if spec_at(config, number, pr["head"]["sha"]) else "todo"
         if state == back:
             return none(f"closed unmerged, card in {state}")
