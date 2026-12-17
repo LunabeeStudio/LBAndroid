@@ -68,7 +68,7 @@ Related: [[architecture]] · [[common-libraries]] · [[presenter]] · [[synchron
 - Android publications depend on `bundleReleaseAar`.
 - Root `build.gradle.kts` puts JReleaser plugin on buildscript classpath.
 - Consumers add the Artifactory repo (anonymous read on `libs-release-local`, documented in `README.md`) to get versions not yet on Central. Consumers can resolve snapshots from `s01.oss.sonatype.org` (declared in `settings.gradle.kts`, documented in `README.md`).
-- Validate in another local project with `./gradlew publishToMavenLocal`.
+- Validate in another local project with `./gradlew publishToMavenLocal`. `./dev publish-local [module…]` (`tools/cli`) does the same for named modules.
 
 ## Utility tasks
 
