@@ -1,6 +1,6 @@
 ---
 issue: LBA-8
-phase: grilled
+phase: validated
 type: chore
 wiki: [build-and-publishing, common-libraries]
 note: Kotlin 2.5.0 already landed on master in #416 (Renovate). This ticket only drops SKIE and moves the iOS demo to Swift export.
@@ -59,21 +59,49 @@ Decisions:
 
 ## Acceptance criteria
 
-- [ ] No Gradle file, version catalog entry or `buildSrc` dependency references SKIE (`co.touchlab.skie`,
+- [x] No Gradle file, version catalog entry or `buildSrc` dependency references SKIE (`co.touchlab.skie`,
   `touchlabSkie`).
-- [ ] `./gradlew assemble` and `./gradlew test` pass on the branch.
-- [ ] `./gradlew detekt` passes (full run, without `skipDependencySorting`, since Gradle and TOML files change).
-- [ ] The KMP libraries still compile their iOS targets: `compileKotlinIosSimulatorArm64` passes for every module that
+- [x] `./gradlew assemble` and `./gradlew test` pass on the branch.
+- [x] `./gradlew detekt` passes (full run, without `skipDependencySorting`, since Gradle and TOML files change).
+- [x] The KMP libraries still compile their iOS targets: `compileKotlinIosSimulatorArm64` passes for every module that
   applies `lunabee.kmp-library-conventions`.
-- [ ] The `libsIosDemo` Xcode project builds for an iOS simulator with `xcodebuild`, and its Run Script calls
+- [x] The `libsIosDemo` Xcode project builds for an iOS simulator with `xcodebuild`, and its Run Script calls
   `embedSwiftExportForXcode` instead of `embedAndSignAppleFrameworkForXcode`.
-- [ ] The built demo app contains `compose-resources/`.
+- [x] The built demo app contains `compose-resources/`.
 - [ ] The demo app launches on a simulator, the "Get dog fact!" button shows a fact, and "Consult logs (CMP)" opens
   the monitoring screen without a crash.
-- [ ] The wiki pages no longer describe SKIE as part of the build.
+- [x] The wiki pages no longer describe SKIE as part of the build.
 
 ## Implementation
 
+modules: 7 loaded · skills: kotlin-agent-skills:kotlin-native-swift-export-migration, lunabee-ios:ios-development
+
+### Brick 1: drop SKIE
+
+- Removed the SKIE plugin from `lunabee.kmp-library-conventions` and ios-demo, `libs.touchlabSkie` from `buildSrc`, and both `touchlabSkie` catalog entries. The library `binaries.framework` blocks stay.
+- `AGENTS.MD` no longer says the KMP modules use SKIE.
+
+### Brick 2: iOS demo on Swift export
+
+- `ios-demo/build.gradle.kts`: `export { swift { moduleName = "iosDemo"; rootPackage = "com.lunabee.demo"; xcodeIntegration() } }` replaces the ObjC framework. Direct export, no umbrella module: the `api` dependencies are project modules only.
+- `monitoring-room` moved from `api` to `implementation`. Exported in full, its `object LBRoomMonitoring { fun get() }` breaks the generated bridge: the no-arg member `get()` gets the same bridge name as the object accessor, and Xcode fails with `MonitoringRoom.swift:168: error: missing argument for parameter #1 in call`. New `DemoMonitoring` object in ios-demo `iosMain` wraps the call. Candidate Swift export bug, minimal case `object Foo { fun get(): Any = TODO() }`.
+- `libsIosDemo` Run Script calls `:iosDemo:embedSwiftExportForXcode`. Deployment target 18.2 and script sandboxing `NO` were already set.
+- `LBMonitoringView.swift` imports `MonitoringCore` and `MonitoringUi`, adds typealiases for `LBMonitoring` and `LBMonitoringMainController`, and calls `LBMonitoringMainController.shared.get(...)` and `DemoMonitoring.shared.monitoring`. `KtorMonitoringDemo.swift` needed no change.
+- No published module changes, so no version bump and no changelog line.
+
 ## Review
 
+### validation (autopilot)
+
+LENSES: style ✓ · elegance ✓ · structure ✓ · correctness ✓ · topics: none matched
+
+- 🟡 elegance `DemoMonitoring.kt:26`: `by lazy` redundant, a Kotlin/Native object already initializes on first access. Fixed (c1fc293).
+
+Round 2: clean. Tools: `./gradlew detekt` (full) green before and after the fix.
+
 ## Verification
+
+- `./gradlew assemble test -x :demo-wasm:assemble` green after the last fix. `:demo-wasm:kotlinWasmBinaryenSetup` fails on master too (binaryen repository added by unknown code), so it is excluded.
+- `compileKotlinIosSimulatorArm64` green on the 29 KMP modules.
+- `xcodebuild` Debug simulator build of `libsIosDemo` green through the skill's `verify.sh`, every check PASS, `compose-resources/` in the `.app`. Built with `ARCHS=arm64 ONLY_ACTIVE_ARCH=YES`: the generic simulator destination fails in the Compose plugin with `Unknown iOS simulator arch: 'x86_64'`.
+- Not run by agent: launching the demo on a simulator. No iOS 27.3 simulator was available, and berth failed to boot one.
