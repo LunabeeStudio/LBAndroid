@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres    
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## BOM 4.25.0 (2026-12-18)
+
+```
+studio.lunabee:bom:4.25.0
+```
+
+- The BOM now pins the 23 `compose` modules (`studio.lunabee.compose`, `studio.lunabee.compose.presenter`,
+  `studio.lunabee.compose.test` and `studio.lunabee.compose.uifield` groups). Import the BOM and drop their versions
+- Each release is now one tag, `bom/<version>`, and one GitHub release, `LBAndroid BOM <version>`. Modules are no
+  longer tagged one by one
+- Every release bumps the BOM. Each changelog entry is titled with the BOM version and lists the released modules as
+  Maven coordinates, so Renovate shows these notes in its pull requests
+
 ## 2026-12-18
 
 ```

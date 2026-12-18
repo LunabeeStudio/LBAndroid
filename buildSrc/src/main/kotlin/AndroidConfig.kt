@@ -91,7 +91,7 @@ object AndroidConfig {
     const val FEEDBACK_UI_VERSION: String = "1.1.1"
     const val MIGRATION_CORE_VERSION: String = "1.0.0"
     const val MIGRATION_DATASTORE_VERSION: String = MIGRATION_CORE_VERSION
-    const val PLATFORM_VERSION: String = "4.24.0"
+    const val PLATFORM_VERSION: String = "4.25.0"
     const val EXTENSIONS_ANDROID_VERSION: String = "4.9.0"
     const val MONITORING_CORE_VERSION: String = "4.11.0"
     const val MONITORING_KTOR_VERSION: String = MONITORING_CORE_VERSION

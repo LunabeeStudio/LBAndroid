@@ -48,12 +48,13 @@ Related: [[architecture]] · [[common-libraries]] · [[presenter]] · [[synchron
 - Semver per module. Major reserved for wide-reaching change (rewrite, API-surface redesign, migration consumers must plan). Narrow break (one removed symbol, dropped transitive dep, renamed param) = **minor** bump, flagged `**break:**` in changelog.
 - Bump module **once per branch** — fold later work into existing unreleased bump.
 - Module's transitive dependency moves → bump that module's minor too (e.g. synchronization adapters bumped with `synchronization-core`).
-- Every user-visible change updates `CHANGELOG.MD`: `## YYYY-MM-DD`, fenced block listing `Module version` lines, then bullets; breaking items prefixed `**break:**`.
+- Every user-visible change updates `CHANGELOG.MD`, and every release bumps BOM (`PLATFORM_VERSION`: patch when all module bumps are patches, else minor). Entry since BOM 4.25.0 (LBA-10): `## BOM <version> (<yyyy-mm-dd>)`, fenced block of released artifacts as Maven coordinates `group:artifact:version` (BOM line included), then bullets; breaking items prefixed `**break:**`. Older entries keep `## YYYY-MM-DD` + `Module version` lines.
+- Why coordinates: Renovate reads root `CHANGELOG.MD` of default branch (POM SCM → GitHub repo). BOM dep matches version word in `##` header; module dep matches only when header holds `yyyy-mm-dd` date **and** a body line contains `group:artifact` + version. GitHub releases never match (tag `bom/<v>` ≠ `<v>`/`v<v>`/`<group:artifact>-<v>`).
 
 ## BOM versioning
 
 - `common/bom` version = `AndroidConfig.bomVersion()`: env var `ANDROID_VERSION_NAME` (`EnvConfig.EnvVersionName`) if non-blank, else `PLATFORM_VERSION`.
-- Constraints reference project versions → BOM always pins what's in `AndroidConfig.kt`. Contents: [[architecture]].
+- Constraints reference project versions → BOM always pins what's in `AndroidConfig.kt`. Pins every published module, `compose/*` included since 4.25.0 → every release bumps BOM. Contents: [[architecture]].
 
 ## Publishing (`build-logic/src/main/kotlin/lunabee.library-publish-conventions.gradle.kts`)
 
@@ -87,7 +88,9 @@ Related: [[architecture]] · [[common-libraries]] · [[presenter]] · [[synchron
 
 ## CI
 
-- TeamCity project `LunabeeStudio_Android_LunabeeComposeAndroid` on `ci-android.lunabee.studio`; inspect with `teamcity` CLI. Pipeline config not stored in repo: jobs in `LunabeeStudio/TeamCity_Config` (`Android_LunabeeComposeAndroid_MavenCentralPublish.kt`), scripts in `LunabeeStudio/CI_Android` (`jreleaser_publish.py`).
-- Publishing jobs: each master push publishes unpublished versions to Artifactory (`--target=artifactory`), then tags and creates GitHub releases; a separate monthly/manual job publishes the current versions missing from Maven Central (`--target=central`).
+- TeamCity project `LunabeeStudio_Android_LunabeeComposeAndroid` on `ci-android.lunabee.studio`; inspect with `teamcity` CLI. Pipeline config not stored in repo: jobs in `LunabeeStudio/TeamCity_Config` (template `Android_LunabeeComposeAndroid_MavenCentralPublish.kt`, LBAndroid job `Android_LunabeeComposeAndroid_Publish.kt` overriding "Tag release" + "Github release", `Android_LunabeeComposeAndroid_PullRequest.kt`), scripts in `LunabeeStudio/CI_Android` (`jreleaser_publish.py`, `bom_release.py`).
+- Publishing jobs: each master push publishes unpublished versions to Artifactory (`--target=artifactory`), then `bom_release.py tag` pushes `bom/<version>` (per-module tags stopped at BOM 4.24.0; old tags stay) and `bom_release.py release` creates one GitHub release `LBAndroid BOM <version>`; a separate monthly/manual job publishes the current versions missing from Maven Central (`--target=central`, no tag or release).
+- Release body (`bom_release.py` of CI_Android, LBAndroid only; LBGradlePlugins keeps per-module tags + `github_release.py`): Claude (Sonnet, low effort, no tools) writes summary → breaking changes with what to do → other changes from the `## BOM <version>` entry; script appends module table (generated BOM POM diffed against previous `bom/` POM on Artifactory, `-jvm` folded, new artifacts marked `new`) and compare link to previous `bom/` tag. Claude fails → raw entry, build green. Slack #android-library-release-and-news gets it via GitHub RSS (first lines only → summary first).
+- PR build step "BOM version check" (`bom_release.py check`): fails when a module version is unpublished on Artifactory but BOM version is, when first `##` header is not `## BOM <version> (<date>)`, or when an unpublished version has no coordinates line in that entry. Runs right after PR init (`stepsOrder`), before build. Changelog without any `## BOM` entry + nothing to publish → pass (PRs forked before LBA-10). Warnings = `##teamcity[message status='WARNING']`.
 - Maven Central limits (https://central.sonatype.org/publish/maven-central-publishing-limits/): monthly per-organization caps on file count, release size, release count; past limit + 30-day grace → publish refused. JReleaser only logs `Unexpected error` after `Publishing deployment <id>`; real reason in `build/jreleaser/trace.log` on the agent or the Portal deployment page. Refused deployments stay `VALIDATED` in the Portal: drop them before retrying.
 - Dependency updates arrive as Renovate PRs.
