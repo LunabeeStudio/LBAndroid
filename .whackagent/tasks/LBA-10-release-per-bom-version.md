@@ -1,6 +1,6 @@
 ---
 issue: LBA-10
-phase: review
+phase: validated
 type: improvement
 wiki: [build-and-publishing]
 note: Three PRs. CI_Android and TeamCity_Config companion PRs merge before the LBAndroid PR, so its release is the first one under the new flow.
@@ -107,6 +107,31 @@ Proof run locally:
 
 ## Review
 
+### validation (2026-12-18)
+
+Tools: detekt and `:bom:assemble` green, `mvn -q compile` of the DSL green, Python compiles. Six Gradle warnings
+"Native task ... is disabled" are not from this change. Verifier: one pass over the three diffs, then 2 autofix rounds.
+Lenses: style, elegance, structure, correctness. No focus topic matched.
+
+- fixed: the PR build had no `stepsOrder`, so the BOM check ran last, after "Re-assign PR". It now runs right after
+  the PR initialization.
+- fixed: open PRs forked before this ticket failed the header check. A changelog with no `## BOM` entry passes when
+  nothing is to publish.
+- fixed: that exemption first covered any non-BOM first header. It now applies only when no `## BOM` entry exists.
+- fixed: `::warning::` is GitHub Actions syntax. Warnings are TeamCity service messages now, for the Claude fallback
+  too.
+- fixed: release candidates of one version sorted equal (`rc01`, `rc02`). The qualifier number now counts.
+- fixed: `tag --dry-run` printed "Pushed tag".
+- fixed: POM URL and Artifactory auth were written twice. `jreleaser_publish.py` shares `pom_url` and
+  `maven_request`.
+- withdrawn: share the GitHub GET error handling. `github_release.py` has only a POST helper, and the wrap is 2 lines.
+
+Verdict: clean. Autofix changed CI_Android and TeamCity_Config code after the first delivery. The user asked to merge
+all three PRs once the review was clean.
+
 ## Verification
+
+Manual validation: not run by the agent. Proof is local (see Implementation) until the TeamCity PR build and the first
+master publish run.
 
 ## Feedback
