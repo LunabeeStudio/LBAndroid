@@ -1,6 +1,6 @@
 # Build and Publishing
 
-How modules built (convention plugins, per-module versions, KMP/SKIE), checked (detekt), shipped to Maven Central via JReleaser.
+How modules built (convention plugins, per-module versions, KMP), checked (detekt), shipped to Maven Central via JReleaser.
 
 Related: [[architecture]] · [[common-libraries]] · [[presenter]] · [[synchronization]] · [[compose-ui]] · [[feedback]]
 
@@ -10,13 +10,13 @@ Related: [[architecture]] · [[common-libraries]] · [[presenter]] · [[synchron
 |---|---|---|
 | JDK / JVM target | 21 | `AndroidConfig.JDK_VERSION`, `JVM_TARGET` |
 | compileSdk / targetSdk / minSdk | 37 / 37 / 23 (`SynchronizationMinSdk = 24`) | `buildSrc/src/main/kotlin/BuildConfigs.kt`, `AndroidConfig.kt` |
-| Kotlin, AGP, KSP, SKIE, JReleaser | catalog-managed | `gradle/libs.versions.toml` (Renovate updates, `renovate.json5`) |
+| Kotlin, AGP, KSP, JReleaser | catalog-managed | `gradle/libs.versions.toml` (Renovate updates, `renovate.json5`) |
 
 ## Two convention-plugin containers
 
 | Container | Plugins | Classpath |
 |---|---|---|
-| `buildSrc/` | `lunabee.android-library-conventions`, `lunabee.android-compose-library-conventions`, `lunabee.kmp-library-conventions`, `lunabee.kmp-android-library-conventions`, `lunabee.kmp-jvm-library-conventions`, `lunabee.java-library-conventions`; plus `AndroidConfig`, `BuildConfigs`, `EnvConfig`, `SetAllSnapshotVersionTask`, `KotlinMultiplatformExtension.lunabeeWasmJs()` | AGP, Kotlin, Compose compiler plugin, SKIE |
+| `buildSrc/` | `lunabee.android-library-conventions`, `lunabee.android-compose-library-conventions`, `lunabee.kmp-library-conventions`, `lunabee.kmp-android-library-conventions`, `lunabee.kmp-jvm-library-conventions`, `lunabee.java-library-conventions`; plus `AndroidConfig`, `BuildConfigs`, `EnvConfig`, `SetAllSnapshotVersionTask`, `KotlinMultiplatformExtension.lunabeeWasmJs()` | AGP, Kotlin, Compose compiler plugin |
 | `build-logic/` (`includeBuild`) | `lunabee.library-publish-conventions` | Dokka, JReleaser; reuses `../gradle/libs.versions.toml` |
 
 - Why two: publishing moved out of `buildSrc` into `build-logic` during AGP 9 migration (#234). Build-time plugins (`buildSrc`) and publication plugins (`build-logic`) keep separate classpaths. Don't merge.
@@ -27,7 +27,7 @@ Related: [[architecture]] · [[common-libraries]] · [[presenter]] · [[synchron
 
 - **android-library**: `compileSdk`/`minSdk`, JDK 21 toolchain, single `release` variant w/ sources jar, `kotlin-test-junit`, `allTests` (aggregated `TestReport`) / `cleanAllTests` tasks.
 - **android-compose-library**: android-library + Kotlin Compose compiler plugin.
-- **kmp-library**: Kotlin Multiplatform + SKIE; JDK 21 Kotlin toolchain (`jvmToolchain`) → `jvm` + KMP `android` bytecode = Java 21 whatever JDK runs Gradle (before #371 followed Gradle JDK: class file 70 on JDK 27); `iosArm64` + `iosSimulatorArm64` **static** frameworks named after project; JUnit platform; opt-ins `-Xexpect-actual-classes`, `ExperimentalTime`, `ExperimentalAtomicApi`. Extra targets (`jvm`, `macosArm64`, `linuxX64`, `mingwX64`, `lunabeeWasmJs()`) declared per module.
+- **kmp-library**: Kotlin Multiplatform (no SKIE since LBA-8: consumers choose ObjC or Swift export); JDK 21 Kotlin toolchain (`jvmToolchain`) → `jvm` + KMP `android` bytecode = Java 21 whatever JDK runs Gradle (before #371 followed Gradle JDK: class file 70 on JDK 27); `iosArm64` + `iosSimulatorArm64` **static** frameworks named after project; JUnit platform; opt-ins `-Xexpect-actual-classes`, `ExperimentalTime`, `ExperimentalAtomicApi`. Extra targets (`jvm`, `macosArm64`, `linuxX64`, `mingwX64`, `lunabeeWasmJs()`) declared per module.
 - **kmp-android-library**: kmp-library + `com.android.kotlin.multiplatform.library` (`android { }` target).
 - **kmp-jvm-library**: kmp-library + `jvm()`.
 - **`lunabeeWasmJs()`** (`buildSrc/src/main/kotlin/KotlinMultiplatformExtensionExt.kt`): `wasmJs { browser(); nodejs() }`, browser test task disabled (no headless Chrome on TeamCity) → tests run via `wasmJsNodeTest`. Kotlin downloads Node + Yarn: repos are `FAIL_ON_PROJECT_REPOS`, so `settings.gradle.kts` declares `exclusiveContent` ivy repos (`org.nodejs:node`, `com.yarnpkg:yarn`) and root `build.gradle.kts` nulls `downloadBaseUrl` of every project's wasm Node/Yarn spec. Binaryen (production `wasmJsBrowserDistribution`) not wired yet: same pattern if needed. `kotlin-js-store/wasm/yarn.lock` committed; dep change → `./gradlew kotlinWasmUpgradeYarnLock`.

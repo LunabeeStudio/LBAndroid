@@ -10,7 +10,7 @@ Convention plugin in each `build.gradle.kts` decides platform:
 
 | Convention plugin | Targets | Modules |
 |---|---|---|
-| `lunabee.kmp-library-conventions` + `jvm()` in module | JVM + iosArm64 + iosSimulatorArm64 (SKIE static frameworks) | `core`, `extension`, `ktor-*`, `loading-core`, `logger-kermit`, `migration-core`, `migration-datastore`, `monitoring-core`, `monitoring-ktor`, `test-core` |
+| `lunabee.kmp-library-conventions` + `jvm()` in module | JVM + iosArm64 + iosSimulatorArm64 (static frameworks) | `core`, `extension`, `ktor-*`, `loading-core`, `logger-kermit`, `migration-core`, `migration-datastore`, `monitoring-core`, `monitoring-ktor`, `test-core` |
 | `lunabee.kmp-android-library-conventions` | Android + iOS | `logger-kermit-crashlytics`, `monitoring-room`, `monitoring-ui` (Compose Multiplatform) |
 | `lunabee.android-library-conventions` | Android | `core-android`, `extension-android`, `monitoring-okhttp`, `test-room` |
 | `lunabee.android-compose-library-conventions` | Android + Compose | `core-compose`, `loading-compose`, `loading-hilt`, `loading-koin` |
