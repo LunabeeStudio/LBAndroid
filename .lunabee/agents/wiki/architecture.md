@@ -68,7 +68,7 @@ Move folder → published coordinate changes.
 | `common/synchronization` | KMP (JVM core + remote; Android+iOS adapters) + JVM lint checks | Storage-agnostic sync engine + DataStore/Room/Parse adapters, backend-agnostic remote managers, events, lint rule. See [[synchronization]]. |
 | `common/parse` | KMP | Parse REST client on `ktor-*` + published test harness. See [[parse]]. |
 | `common/test` | KMP + Android | `test-core` (kotlin-test helpers), `test-room`. |
-| `common/bom` | java-platform | Version alignment for `common/*` families (incl. synchronization). |
+| `common/bom` | java-platform | Version alignment for every published module (`compose/*` and `common/*`). |
 
 ## Platform split (by convention plugin applied)
 
@@ -100,7 +100,7 @@ Compose modules depend on `common/*`, never reverse.
 
 ## BOM
 
-`common/bom/build.gradle.kts` = `java-platform` declaring `constraints` on `core`, `extension`, `ktor`, `loading`, `logger`, `test`, `monitoring`, `synchronization`, `feedback` families (not `synchronization-checks`, not unpublished `feedback-test`). `feedback-*` have no JVM target → plain `addModule`. KMP modules with JVM target also pin `<name>-jvm` artifact (`addJvmModule`) — but `synchronization-core-datastore` (has `jvm()`) added via plain `addModule`, so its `-jvm` artifact unpinned. `compose/*` **not** in BOM. Versioning: [[build-and-publishing]].
+`common/bom/build.gradle.kts` = `java-platform` declaring `constraints` on the 23 published `compose/*` modules (since BOM 4.25.0, KSP processors and test helpers included, all plain `addModule`) and on `core`, `extension`, `ktor`, `loading`, `logger`, `test`, `monitoring`, `synchronization`, `feedback` families (not `synchronization-checks`, not unpublished `feedback-test`). `feedback-*` have no JVM target → plain `addModule`. KMP modules with JVM target also pin `<name>-jvm` artifact (`addJvmModule`) — but `synchronization-core-datastore` (has `jvm()`) added via plain `addModule`, so its `-jvm` artifact unpinned. Gotcha: also lists lint-check `loading-checks` (never published). Every published module in BOM → every release bumps BOM. Versioning: [[build-and-publishing]].
 
 ## Demo apps
 
