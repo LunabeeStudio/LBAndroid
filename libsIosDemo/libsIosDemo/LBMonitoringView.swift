@@ -1,11 +1,16 @@
 import UIKit
 import SwiftUI
 import iosDemo
+import MonitoringCore
+import MonitoringUi
+
+typealias LBMonitoring = ExportedKotlinPackages.studio.lunabee.monitoring.core.LBMonitoring
+typealias LBMonitoringMainController = ExportedKotlinPackages.studio.lunabee.monitoring.ui.LBMonitoringMainController
 
 struct LBMonitoringControllerRepresentable: UIViewControllerRepresentable {
     let navBack: () -> Void
     func makeUIViewController(context: Context) -> UIViewController {
-        LBMonitoringMainController().get(monitoring: LBMonitoringDemo.shared, closeMonitoring: navBack)
+        LBMonitoringMainController.shared.get(monitoring: LBMonitoringDemo.shared, closeMonitoring: navBack)
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
@@ -23,6 +28,6 @@ struct LBMonitoringView: View {
 }
 
 class LBMonitoringDemo {
-    static let shared: LBMonitoring = LBRoomMonitoring().get()
+    static let shared: any LBMonitoring = DemoMonitoring.shared.monitoring
     private init() { }
 }

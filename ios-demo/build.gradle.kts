@@ -14,25 +14,25 @@
  * limitations under the License.
  */
 
+import org.jetbrains.kotlin.gradle.swiftexport.ExperimentalSwiftExportDsl
+
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
-    id("co.touchlab.skie")
     alias(libs.plugins.kotlinxSerialization)
     alias(libs.plugins.composeMultiplatform)
     id(libs.plugins.composePlugin.get().pluginId)
 }
 
 kotlin {
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64(),
-    ).forEach {
-        it.binaries.framework {
-            baseName = "iosDemo"
-            isStatic = true
-            export(projects.monitoringCore)
-            export(projects.monitoringUi)
-            export(projects.monitoringRoom)
+    iosArm64()
+    iosSimulatorArm64()
+
+    export {
+        @OptIn(ExperimentalSwiftExportDsl::class)
+        swift {
+            moduleName = "iosDemo"
+            rootPackage = "com.lunabee.demo"
+            xcodeIntegration()
         }
     }
 
@@ -45,7 +45,7 @@ kotlin {
             implementation(projects.ktorKermit)
             api(projects.monitoringCore)
             implementation(projects.monitoringKtor)
-            api(projects.monitoringRoom)
+            implementation(projects.monitoringRoom)
             api(projects.monitoringUi)
         }
     }
