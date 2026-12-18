@@ -1,6 +1,6 @@
 ---
 issue: LBA-10
-phase:
+phase: review
 type: improvement
 wiki: [build-and-publishing]
 note: Three PRs. CI_Android and TeamCity_Config companion PRs merge before the LBAndroid PR, so its release is the first one under the new flow.
@@ -32,6 +32,14 @@ Decisions:
   `jreleaser_publish.py`.
 - **Changelog header keyed on the BOM version**: `## BOM 4.25.0 (2026-12-18)`. New entries only, old date headers
   stay. The fenced module list stays in `CHANGELOG.MD` for people reading the file.
+- **Renovate finds the notes in the changelog** (asked during coding). Renovate reads the root `CHANGELOG.MD` of the
+  default branch. It finds the BOM version in the `##` header. It finds a module version only when the header holds a
+  `yyyy-mm-dd` date and a line of the entry holds both `group:artifact` and the version. So the fenced list holds Maven
+  coordinates, `studio.lunabee.compose:core:1.15.0`, one per line, BOM included. The guard fails a PR whose entry
+  misses the date or the line of a version to publish. GitHub releases cannot serve Renovate: it matches a tag equal
+  to `<version>`, `v<version>` or `<group:artifact>-<version>`, never `bom/<version>`.
+- **One script, three commands**: `bom_release.py check` (PR guard), `tag` and `release` (Publish job). The guard
+  reads every module's coordinates in one `./gradlew PrintCoordinates` run.
 - **New CI_Android script `bom_release.py`**, LBAndroid only. `github_release.py` and the shared publish template
   stay as they are: LBGradlePlugins uses them and keeps per-module tags. LBAndroid's Publish job already overrides the
   "Tag release" step (`RUNNER_2`); it also overrides the "Github release" step (`Github_release`) to call the new
@@ -63,12 +71,39 @@ Decisions:
 - [ ] A PR that bumps a module version without bumping the BOM version fails the Pull Request build, naming the
   module.
 - [ ] A PR whose first `CHANGELOG.MD` header does not name the BOM version fails the Pull Request build.
+- [ ] A PR whose first `CHANGELOG.MD` entry has no `group:artifact:version` line for a version to publish fails the
+  Pull Request build, naming the missing lines. With these lines, Renovate shows the entry in its update PRs of a
+  module.
 - [ ] A PR that changes no published version passes the new step.
 - [ ] LBGradlePlugins' publish job still tags each module and runs `github_release.py` as before.
 - [ ] `AGENTS.MD` (Releases rule) and the build-and-publishing wiki page say: every release bumps the BOM, the header
   format, one `bom/` tag and one release per BOM version.
 
 ## Implementation
+
+Three repositories. CI_Android and TeamCity_Config PRs merge before this one.
+
+- LBAndroid (`wa/LBA-10-release-per-bom-version`): `common/bom/build.gradle.kts` (23 `addModule(projects.compose.*)`),
+  `AndroidConfig.kt` (`PLATFORM_VERSION` 4.24.0 → 4.25.0), `CHANGELOG.MD` (`## BOM 4.25.0` entry), `AGENTS.MD`
+  (Releases rule), wiki `build-and-publishing.md`, `architecture.md`.
+- CI_Android (`feat/bom-release`): `bom_release.py`, `bom_release_prompt.md`, `bom_release_schema.json`.
+  `github_release.py` and `jreleaser_publish.py` unchanged, only imported.
+- TeamCity_Config (`feat/lbandroid-bom-release`): `Android_LunabeeComposeAndroid_Publish.kt` overrides "Tag release"
+  and "Github release" with `bom_release.py tag` / `release`; `Android_LunabeeComposeAndroid_PullRequest.kt` gets the
+  "BOM version check" step (PR branches only); `_Self/Project.kt` token description. The shared template, so
+  LBGradlePlugins' job, is unchanged.
+
+Proof run locally:
+- `./gradlew :bom:generatePomFileForBomPublication`: 72 constraints, 23 under `studio.lunabee.compose*`.
+- `bom_release.py check` on the branch: pass (only `studio.lunabee:bom:4.25.0` unpublished, line present).
+- Haptic bumped, BOM not (`ANDROID_VERSION_NAME=4.24.0`): fails naming `compose:crop:1.9.0` and `compose:haptic:1.9.0`.
+- BOM header not naming the BOM version: fails. Haptic + BOM bumped without coordinates lines: fails naming them.
+- `bom_release.py release --dry-run`: Claude summary first, module table (23 compose rows marked new), compare link
+  `bom/4.24.0...bom/4.25.0`. On the Room 3 entry, breaking changes come before other changes.
+- Claude missing: `write_with_claude` raises, `release` falls back to the raw entry.
+- `github_release_exists`: true for `bom/4.24.0`, false for `bom/9.9.9`.
+- TeamCity DSL: `mvn -q compile` OK (`generate` fails on the known Maven 3.10 jdom error).
+- Not run: the real Publish job (needs a master push), the PR build step on TeamCity.
 
 ## Review
 
