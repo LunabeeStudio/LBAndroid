@@ -68,7 +68,7 @@ Decisions:
 - [x] The `libsIosDemo` Xcode project builds for an iOS simulator with `xcodebuild`, and its Run Script calls
   `embedSwiftExportForXcode` instead of `embedAndSignAppleFrameworkForXcode`.
 - [x] The built demo app contains `compose-resources/`.
-- [ ] The demo app launches on a simulator, the "Get dog fact!" button shows a fact, and "Consult logs (CMP)" opens
+- [x] The demo app launches on a simulator, the "Get dog fact!" button shows a fact, and "Consult logs (CMP)" opens
   the monitoring screen without a crash.
 - [x] The wiki pages no longer describe SKIE as part of the build.
 
@@ -104,4 +104,4 @@ Round 2: clean. Tools: `./gradlew detekt` (full) green before and after the fix.
 - `./gradlew assemble test -x :demo-wasm:assemble` green after the last fix. `:demo-wasm:kotlinWasmBinaryenSetup` fails on master too (binaryen repository added by unknown code), so it is excluded.
 - `compileKotlinIosSimulatorArm64` green on the 29 KMP modules.
 - `xcodebuild` Debug simulator build of `libsIosDemo` green through the skill's `verify.sh`, every check PASS, `compose-resources/` in the `.app`. Built with `ARCHS=arm64 ONLY_ACTIVE_ARCH=YES`: the generic simulator destination fails in the Compose plugin with `Unknown iOS simulator arch: 'x86_64'`.
-- Not run by agent: launching the demo on a simulator. No iOS 27.3 simulator was available, and berth failed to boot one.
+- Runtime check on an iPhone 18 Pro simulator, iOS 27.3, Debug build of d1f8138 (Maestro): the home list shows "Ktor & Monitoring demo". "Get dog fact!" shows a fact. "Get a 404" shows "An expected error occurred". "Consult logs (CMP)" opens the monitoring screen with `Requests (2)`: `GET 200 api/v2/facts` and `GET 404 api/fa`. The app output has no Kotlin exception and no crash.
