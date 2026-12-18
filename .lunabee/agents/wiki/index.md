@@ -5,7 +5,7 @@ Living knowledge base for project. Pages link to each other + tasks via `[[wikil
 ## Pages
 
 - [[architecture]] — module layout (58 projects), path → `studio.lunabee.*` group ID mapping, lint-check projects, KMP/Android/JVM split, dependency layers, BOM scope, demo apps
-- [[build-and-publishing]] — `buildSrc` vs `build-logic` plugins, `*_VERSION` constants, changelog/semver rules, SKIE iOS frameworks, JReleaser → Maven Central, detekt, TeamCity, snapshot tasks
+- [[build-and-publishing]] — `buildSrc` vs `build-logic` plugins, `*_VERSION` constants, changelog/semver rules, iOS static frameworks, JReleaser → Maven Central, detekt, TeamCity, snapshot tasks
 - [[common-libraries]] — non-UI `common/` libs (logger, core, extension, loading, migration, ktor, monitoring, test): platforms, entry points, invariants, inter-group deps; Parse client in [[parse]]
 - [[compose-ui]] — Compose libs under `compose/` (core specs, image, foundation, theme, uifield, crop, haptic, accessibility, glance, test) + demo-compose coverage
 - [[feedback]] — in-app feedback to Plane Intake (`feedback-{core,plane,ui}` + unpublished `feedback-test`): `LBFeedbackClient` headless API, `LBFeedbackTransport` relay seam, Plane endpoints + work-item id + 3-step attach, `LBFeedbackError`, DataStore store, screen capture, UI host, Android triggers + FLAG_SECURE, iOS controller, security invariants

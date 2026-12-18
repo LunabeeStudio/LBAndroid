@@ -14,7 +14,7 @@ Related: [[build-and-publishing]] · [[presenter]] · [[synchronization]] · [[c
 | `demo-compose/` | Android demo app consuming most modules. |
 | `demo-cli/` | Kotlin/Native CLI chronometer demo (macosArm64, linuxX64, mingwX64) using `:core`. |
 | `demo-wasm/` | Compose Multiplatform for Web demo (`wasmJs` browser executable): Log, HTTP, Sync buttons over `logger-kermit`, `ktor-*`, `synchronization-remote`. Unpublished. Run `./gradlew :demo-wasm:wasmJsBrowserDevelopmentRun`. |
-| `ios-demo/` + `libsIosDemo/` | KMP target building static `iosDemo` framework, consumed by `libsIosDemo` Xcode project. |
+| `ios-demo/` + `libsIosDemo/` | KMP target exporting Swift module `iosDemo` (Swift export), consumed by `libsIosDemo` Xcode project. |
 | `buildSrc/`, `build-logic/` | Convention plugins — see [[build-and-publishing]]. |
 | `tools/` | `cli/` = `./dev`, dev CLI (Python, uv, private `devkit`): demo apps, tests, detekt, publish to Maven local. Plus one-off scripts (e.g. `presenter_migration_1.8.0.py`). |
 
@@ -106,6 +106,6 @@ Compose modules depend on `common/*`, never reverse.
 
 - `demo-compose` — `com.android.application` with Hilt, Koin, Room, KSP (`presenter-hilt-ksp` + `presenter-koin-ksp`); one package per feature under `demo-compose/src/main/kotlin/studio/lunabee/compose/demo/` (core, presenter, monitoring, synchronization, feedback, uifield, …). Instrumented tests use `compose:androidtest`.
 - `demo-cli` — proves KMP `core` on desktop native targets; pass args with `-Pargs="…"`.
-- `ios-demo` — exports `monitoring-{core,ui,room}` into `iosDemo` framework; `libsIosDemo` (SwiftUI) runs framework's `embedAndSignAppleFrameworkForXcode` task. Note: Xcode script calls `:iosDemo:`, Gradle project is `:ios-demo`.
+- `ios-demo` — Swift export (`export { swift { } }`, `moduleName = "iosDemo"`, `rootPackage = com.lunabee.demo`, `xcodeIntegration()`); `libsIosDemo` (SwiftUI, iOS 18.2) Run Script calls `embedSwiftExportForXcode`. `monitoring-core` + `monitoring-ui` `api` → own Swift modules `MonitoringCore`, `MonitoringUi` (Swift imports them, `ExportedKotlinPackages.studio.lunabee.…` names, typealiases in `LBMonitoringView.swift`). `monitoring-room` kept `implementation`: `LBRoomMonitoring.get()` (object + no-arg `get()`) breaks generated bridge (`missing argument for parameter #1`) → reached via ios-demo `DemoMonitoring.monitoring`. Note: Xcode script calls `:iosDemo:`, Gradle project is `:ios-demo`. xcodebuild with generic simulator destination fails (Compose: `Unknown iOS simulator arch: 'x86_64'`) → `ARCHS=arm64`.
 
 Demos not published (no `lunabee.library-publish-conventions`); same for test-fakes module `feedback-test`.
