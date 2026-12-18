@@ -26,14 +26,14 @@ The "Lunabee Plane board" GitHub App applies these moves within seconds. Humans 
 | `review` | a PR is open | PR opened, or a push to it while a `coding` claim is held |
 | `done` | the change landed | PR merged; every assignee removed |
 
-`Canceled` means the ticket was dropped: it never landed and nobody can claim it.
+`Canceled` means the ticket was dropped: it never landed and nobody can claim it. Every assignee is removed. A PR
+closed without merging cancels its ticket.
 
 The claims and specs are optional. A ticket you never claim and never spec still goes from `todo` to `review` when
 its PR opens, and to `done` when it merges.
 
-A PR closed without merging sends the card back:
-- to `grilled` when its branch holds the spec;
-- to `todo` otherwise.
+A PR closed without merging moves the card to `Canceled`, unless a `coding` claim is held or another PR for the
+ticket is still open. Reopening the PR brings the card back to `review`.
 
 Cards labeled `lb-ignore`, and cards in a column outside these states, are left alone.
 

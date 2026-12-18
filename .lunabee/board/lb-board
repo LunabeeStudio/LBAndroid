@@ -1173,7 +1173,7 @@ class Board:
             self.set_assignees(number, lambda ids: [i for i in ids if i != user])
 
     def unassign_all(self, number):
-        """Every assignee removed (hooks: the ticket landed). Returns the display names removed."""
+        """Every assignee removed (the ticket landed or was canceled). Returns the display names removed."""
         removed = []
         self.set_assignees(number, lambda ids: removed.extend(ids) or [])
         return self.logins(removed)
@@ -1916,8 +1916,8 @@ def op_release(args):
 
 
 def op_cancel(args):
-    """Ticket closed as not planned: off the board, never claimable, never counted done. A claimed ticket is
-    released first; a landed one stays done."""
+    """Ticket closed as not planned: off the board, never claimable, never counted done, every assignee removed. A
+    claimed ticket is released first; a landed one stays done."""
     board = open_board()
     number = args.number
     ticket = find(board, number, with_owners=False)
@@ -1929,9 +1929,10 @@ def op_cancel(args):
     if ticket["claims"]:
         held = ", ".join(c["phase"] for c in ticket["claims"])
         raise Failure(f"{number} is claimed ({held}) — release it first", EXIT_WRONG_STATE)
+    removed = board.unassign_all(number)  # before the state: a rerun after a half-done cancel still clears them
     board.set_state(ticket, "canceled")
     board.comment(number, "🚫 **canceled**" + (f" — {args.reason}" if args.reason else ""))
-    emit({"number": number, "canceled": True})
+    emit({"number": number, "canceled": True, "unassigned": removed})
 
 
 def op_move(args):
@@ -2281,8 +2282,8 @@ def hook_pull_request(board, payload):
     coding claim → review (end of a coding round), without one → nothing (claiming is optional) · review on an
     unassigned card → the round's claimer assigned · merged → done, every assignee removed, run report posted, sprint
     root closed when the sprint has no branch and its last ticket landed · sprint branch PR → hook_sprint_pr ·
-    closed unmerged → grilled when the head holds the spec, else todo, unless a coding claim or another open PR keeps
-    the ticket going · another repository's ticket (shared board) → PR linked on its card, nothing else. Every
+    closed unmerged → canceled, unless a coding claim or another open PR keeps the ticket going · reopened on a
+    canceled card → review · canceled → every assignee removed · another repository's ticket (shared board) → PR linked on its card, nothing else. Every
     event adds the PR as a link on the card. A column outside the six states is a human's: untouched, unless a coding
     claim proves a round is running. A replay moves nothing twice."""
     config = board.config
@@ -2314,7 +2315,9 @@ def hook_pull_request(board, payload):
     none = lambda reason: {"ticket": number, "action": "none", "reason": f"{reason} ({found})"}
     state = ticket["state"]
     reclaimed = False
-    if ticket["column"] and not state:
+    if ticket["not_planned"] and action == "reopened":
+        state = "canceled"  # closing the PR canceled the ticket: reopening it undoes that
+    elif ticket["column"] and not state:
         reclaimed = action in ("opened", "reopened", "edited", "synchronize") and claim_held(config, number, "coding")
         if not reclaimed:
             return none(f"card in column {ticket['column']!r}, not a board state: untouched")
@@ -2395,7 +2398,8 @@ def hook_pull_request(board, payload):
         return result
 
     if action == "closed":
-        # another round is live (a coding claim, or another open PR for the ticket): this PR was superseded
+        # another round is live (a coding claim, or another open PR for the ticket): this PR was superseded. Else
+        # the ticket is dropped. A replay finds the card in Canceled, a column the hook leaves alone.
         if state == "done":
             return none("closed unmerged, card in done")
         if claim_held(config, number, "coding"):
@@ -2403,12 +2407,11 @@ def hook_pull_request(board, payload):
         other = other_open_pr(board, number, pr["number"])
         if other:
             return none(f"closed unmerged, #{other} still open for the ticket")
-        back = "grilled" if spec_at(config, number, pr["head"]["sha"]) else "todo"
-        if state == back:
-            return none(f"closed unmerged, card in {state}")
-        board.set_state(ticket, back)
-        board.comment(number, f"↩️ **{back}** — {link} closed unmerged" + (", spec kept" if back == "grilled" else ""))
-        return moved(back)
+        drop_claim(config, number, "grilling")  # canceled: never claimable
+        removed = board.unassign_all(number)  # before the state: a replay finds Canceled and stops
+        board.set_state(ticket, "canceled")
+        board.comment(number, f"🚫 **canceled** — {link} closed unmerged")
+        return moved("canceled", f"; unassigned {', '.join(removed)}" if removed else "")
 
     return none(f"no rule for {action}")
 
