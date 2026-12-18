@@ -16,7 +16,7 @@
 
 package studio.lunabee.synchronization.room
 
-import androidx.room.TypeConverter
+import androidx.room3.ColumnTypeConverter
 import kotlin.time.Instant
 
 /**
@@ -24,9 +24,9 @@ import kotlin.time.Instant
  */
 internal class InstantConverter {
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromEpochMilliseconds(value: Long?): Instant? = value?.let { Instant.fromEpochMilliseconds(it) }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toEpochMilliseconds(instant: Instant?): Long? = instant?.toEpochMilliseconds()
 }

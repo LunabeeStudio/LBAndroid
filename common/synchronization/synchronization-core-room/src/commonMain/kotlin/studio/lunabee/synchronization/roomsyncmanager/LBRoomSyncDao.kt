@@ -16,8 +16,8 @@
 
 package studio.lunabee.synchronization.roomsyncmanager
 
-import androidx.room.Transaction
-import androidx.room.Upsert
+import androidx.room3.Transaction
+import androidx.room3.Upsert
 
 /**
  * Generic persistence base for a synced Room entity. The typed [upsert] is resolved generically by

@@ -16,11 +16,11 @@
 
 package studio.lunabee.synchronization.room
 
-import androidx.room.ConstructedBy
-import androidx.room.Database
-import androidx.room.RoomDatabase
-import androidx.room.RoomDatabaseConstructor
-import androidx.room.TypeConverters
+import androidx.room3.ColumnTypeConverters
+import androidx.room3.ConstructedBy
+import androidx.room3.Database
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabaseConstructor
 import androidx.sqlite.SQLiteDriver
 import kotlinx.coroutines.CoroutineDispatcher
 import studio.lunabee.synchronization.room.dao.SyncTimestampDao
@@ -32,7 +32,7 @@ import studio.lunabee.synchronization.room.entity.SyncTimestampEntity
     ],
     version = 1,
 )
-@TypeConverters(InstantConverter::class)
+@ColumnTypeConverters(InstantConverter::class)
 @ConstructedBy(SyncRoomDatabaseConstructor::class)
 abstract class SyncRoomDatabase : RoomDatabase() {
     internal abstract fun syncTimestampDao(): SyncTimestampDao

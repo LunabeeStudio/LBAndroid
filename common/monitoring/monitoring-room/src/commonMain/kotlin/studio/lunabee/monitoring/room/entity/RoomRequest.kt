@@ -16,8 +16,8 @@
 
 package studio.lunabee.monitoring.room.entity
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
 import studio.lunabee.monitoring.core.LBPayload
 import studio.lunabee.monitoring.core.LBRequest
 import kotlin.time.Instant

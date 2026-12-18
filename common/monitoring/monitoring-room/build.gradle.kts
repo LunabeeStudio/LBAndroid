@@ -17,7 +17,7 @@
 plugins {
     id("lunabee.kmp-android-library-conventions")
     id("lunabee.library-publish-conventions")
-    alias(libs.plugins.androidxRoom)
+    alias(libs.plugins.androidxRoom3)
     alias(libs.plugins.ksp)
 }
 
@@ -43,8 +43,8 @@ kotlin {
         commonMain.dependencies {
             implementation(project.dependencies.platform(libs.koinBom))
 
-            implementation(libs.androidxRoomPaging)
-            implementation(libs.androidxRoomRuntime)
+            implementation(libs.androidxRoom3Paging)
+            implementation(libs.androidxRoom3Runtime)
             implementation(libs.androidxSqliteBundled)
             implementation(libs.koinCore)
             implementation(libs.kotlinxDatetime)
@@ -55,11 +55,11 @@ kotlin {
 }
 
 dependencies {
-    add("kspAndroid", libs.androidxRoomCompiler)
-    add("kspIosArm64", libs.androidxRoomCompiler)
-    add("kspIosSimulatorArm64", libs.androidxRoomCompiler)
+    add("kspAndroid", libs.androidxRoom3Compiler)
+    add("kspIosArm64", libs.androidxRoom3Compiler)
+    add("kspIosSimulatorArm64", libs.androidxRoom3Compiler)
 }
 
-room {
+room3 {
     schemaDirectory("$projectDir/schemas")
 }

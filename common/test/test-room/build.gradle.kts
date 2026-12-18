@@ -17,7 +17,7 @@
 plugins {
     id("lunabee.android-library-conventions")
     id("lunabee.library-publish-conventions")
-    alias(libs.plugins.androidxRoom)
+    alias(libs.plugins.androidxRoom3)
     alias(libs.plugins.ksp)
 }
 
@@ -38,18 +38,21 @@ android {
 description = "Lunabee Studio Kotlin test library for Room database"
 version = AndroidConfig.TEST_ROOM_VERSION
 
-room {
+room3 {
     schemaDirectory("$projectDir/schemas")
 }
 
 dependencies {
+    testImplementation(platform(libs.kotlinxCoroutinesBom))
+
     // Fixtures used to exercise GlobalRoomMigrationTestHelper against a real Room database on the JVM.
-    add("kspTest", libs.androidxRoomCompiler)
-    api(libs.androidxRoomTestingAndroid)
+    add("kspTest", libs.androidxRoom3Compiler)
+    api(libs.androidxRoom3Testing)
     implementation(libs.androidxTestMonitor)
 
-    testImplementation(libs.androidxRoomRuntime)
+    testImplementation(libs.androidxRoom3Runtime)
     testImplementation(libs.androidxTestCoreKtx)
     testImplementation(libs.kotlinTestJunit)
+    testImplementation(libs.kotlinxCoroutinesTest)
     testImplementation(libs.robolectric)
 }

@@ -16,16 +16,16 @@
 
 package studio.lunabee.monitoring.room
 
-import androidx.room.TypeConverter
+import androidx.room3.ColumnTypeConverter
 import kotlin.uuid.Uuid
 
 class UuidConverter {
-    @TypeConverter
+    @ColumnTypeConverter
     fun uuidToBytes(uuid: Uuid?): ByteArray? {
         return uuid?.toByteArray()
     }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun bytesToUuid(bytes: ByteArray?): Uuid? {
         return bytes?.let { Uuid.fromByteArray(it) }
     }

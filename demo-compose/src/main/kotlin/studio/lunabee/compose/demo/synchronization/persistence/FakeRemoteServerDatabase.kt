@@ -16,8 +16,8 @@
 
 package studio.lunabee.compose.demo.synchronization.persistence
 
-import androidx.room.Database
-import androidx.room.RoomDatabase
+import androidx.room3.Database
+import androidx.room3.RoomDatabase
 
 @Database(
     entities = [ServerItemEntity::class],

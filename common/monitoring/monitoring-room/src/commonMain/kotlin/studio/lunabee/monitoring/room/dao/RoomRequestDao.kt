@@ -17,14 +17,17 @@
 package studio.lunabee.monitoring.room.dao
 
 import androidx.paging.PagingSource
-import androidx.room.Dao
-import androidx.room.Query
-import androidx.room.Upsert
+import androidx.room3.Dao
+import androidx.room3.DaoReturnTypeConverters
+import androidx.room3.Query
+import androidx.room3.Upsert
+import androidx.room3.paging.PagingSourceDaoReturnTypeConverter
 import studio.lunabee.monitoring.room.entity.RoomRequest
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
 @Dao
+@DaoReturnTypeConverters(PagingSourceDaoReturnTypeConverter::class)
 internal interface RoomRequestDao {
     @Query("SELECT * FROM RoomRequest ORDER BY sendingAt DESC")
     fun getPagingRequests(): PagingSource<Int, RoomRequest>

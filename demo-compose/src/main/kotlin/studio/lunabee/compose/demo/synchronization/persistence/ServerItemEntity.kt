@@ -16,8 +16,8 @@
 
 package studio.lunabee.compose.demo.synchronization.persistence
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
 import studio.lunabee.compose.demo.synchronization.ServerItem
 import kotlin.time.Instant
 

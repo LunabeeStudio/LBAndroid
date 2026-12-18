@@ -21,7 +21,7 @@ plugins {
     id(libs.plugins.composePlugin.get().pluginId)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.androidxRoom)
+    alias(libs.plugins.androidxRoom3)
     alias(libs.plugins.kotlinxSerialization)
 }
 
@@ -121,7 +121,7 @@ dependencies {
     implementation(platform(libs.composeBom))
     implementation(platform(libs.koinBom))
 
-    ksp(libs.androidxRoomCompiler)
+    ksp(libs.androidxRoom3Compiler)
     ksp(libs.hiltAndroidCompiler)
     ksp(libs.kotlinMetadataJvm)
     ksp(projects.compose.presenterHiltKsp)
@@ -132,7 +132,7 @@ dependencies {
     implementation(libs.androidxCore)
     implementation(libs.androidxHiltLifecycleViewmodelCompose)
     implementation(libs.androidxLifecycleRuntimeCompose)
-    implementation(libs.androidxRoomRuntime)
+    implementation(libs.androidxRoom3Runtime)
     implementation(libs.androidxUiToolingPreview)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.composeFoundation)
@@ -185,7 +185,7 @@ dependencies {
     androidTestImplementation(projects.compose.androidtest)
 }
 
-room {
+room3 {
     schemaDirectory("$projectDir/schemas")
 }
 

@@ -16,12 +16,13 @@
 
 package studio.lunabee.test
 
-import androidx.room.migration.Migration
-import androidx.room.testing.MigrationTestHelper
+import androidx.room3.migration.Migration
+import androidx.room3.testing.MigrationTestHelper
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -38,14 +39,14 @@ private const val RobolectricSdk: Int = 34
 
 /** Correct migration: adds the nullable `description` column expected by version 2. */
 private val migrationOneToTwo: Migration = object : Migration(1, 2) {
-    override fun migrate(connection: SQLiteConnection) {
+    override suspend fun migrate(connection: SQLiteConnection) {
         connection.execSQL("ALTER TABLE `Item` ADD COLUMN `description` TEXT")
     }
 }
 
 /** Runs without error but produces a schema that does not match version 2 (wrong column name). */
 private val migrationOneToTwoWrongSchema: Migration = object : Migration(1, 2) {
-    override fun migrate(connection: SQLiteConnection) {
+    override suspend fun migrate(connection: SQLiteConnection) {
         connection.execSQL("ALTER TABLE `Item` ADD COLUMN `wrong` TEXT")
     }
 }
@@ -56,7 +57,7 @@ private val migrationOneToTwoWrongSchema: Migration = object : Migration(1, 2) {
  * NOT NULL constraint as soon as a row exists - the kind of bug only a filled-database check catches.
  */
 private val migrationNullingNotNullColumnOnRecreate: Migration = object : Migration(1, 2) {
-    override fun migrate(connection: SQLiteConnection) {
+    override suspend fun migrate(connection: SQLiteConnection) {
         connection.execSQL(
             "CREATE TABLE `Item_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                 "`name` TEXT NOT NULL, `description` TEXT)",
@@ -92,14 +93,14 @@ class GlobalRoomMigrationTestHelperTest {
         )
 
     @Test
-    fun validMigrationPassesEmptyAndFilledChecks() {
+    fun validMigrationPassesEmptyAndFilledChecks() = runTest {
         val helper = globalHelper(migrations = listOf(migrationOneToTwo))
         helper.emptyDBFirstToLastMigration()
         helper.filledDBAllVersionsMigration()
     }
 
     @Test
-    fun missingMigrationFailsEmptyCheck() {
+    fun missingMigrationFailsEmptyCheck() = runTest {
         val helper = globalHelper(migrations = emptyList())
         assertFailsWith<IllegalStateException> {
             helper.emptyDBFirstToLastMigration()
@@ -107,7 +108,7 @@ class GlobalRoomMigrationTestHelperTest {
     }
 
     @Test
-    fun wrongResultingSchemaFailsEmptyCheck() {
+    fun wrongResultingSchemaFailsEmptyCheck() = runTest {
         val helper = globalHelper(migrations = listOf(migrationOneToTwoWrongSchema))
         assertFailsWith<IllegalStateException> {
             helper.emptyDBFirstToLastMigration()
@@ -115,7 +116,7 @@ class GlobalRoomMigrationTestHelperTest {
     }
 
     @Test
-    fun migrationBreakingOnExistingDataPassesEmptyButFailsFilled() {
+    fun migrationBreakingOnExistingDataPassesEmptyButFailsFilled() = runTest {
         // Same migration: the empty-database check cannot see the bug...
         globalHelper(migrations = listOf(migrationNullingNotNullColumnOnRecreate)).emptyDBFirstToLastMigration()
         // ...but the filled-database check does, because the copied row violates the NOT NULL constraint.

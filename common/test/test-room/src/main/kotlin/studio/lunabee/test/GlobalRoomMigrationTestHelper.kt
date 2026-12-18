@@ -16,8 +16,8 @@
 
 package studio.lunabee.test
 
-import androidx.room.migration.Migration
-import androidx.room.testing.MigrationTestHelper
+import androidx.room3.migration.Migration
+import androidx.room3.testing.MigrationTestHelper
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
@@ -31,12 +31,19 @@ class GlobalRoomMigrationTestHelper(
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    fun emptyDBFirstToLastMigration() {
+    /**
+     * Creates the first schema version, then migrates it to [lastVersion] and validates the resulting schema.
+     */
+    suspend fun emptyDBFirstToLastMigration() {
         migrationTestHelper.createDatabase(1).close()
         migrationTestHelper.runMigrationsAndValidate(lastVersion, migrations).close()
     }
 
-    fun filledDBAllVersionsMigration() {
+    /**
+     * For each version below [lastVersion], creates the database, fills every table with a sample row, then migrates it
+     * to [lastVersion] and validates the resulting schema.
+     */
+    suspend fun filledDBAllVersionsMigration() {
         for (startVersion in 1 until lastVersion) {
             deleteDatabase()
             migrationTestHelper.createDatabase(startVersion).use { connection ->

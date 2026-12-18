@@ -4,7 +4,7 @@
 
 [plugins]
 
-androidxRoom = { id = "androidx.room", version.ref = "androidxRoom" }
+androidxRoom3 = { id = "androidx.room3", version.ref = "androidxRoom3" }
 composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
 # Do not remove, use as "id" instead of alias, this is why it is not detected.
 composePlugin = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
@@ -31,7 +31,7 @@ androidxNavigation = "2.10.2"
 androidxPaging = "3.5.3"
 androidxPreference = "1.2.1"
 androidxRecyclerview = "1.4.0"
-androidxRoom = "2.8.5"
+androidxRoom3 = "3.0.3"
 androidxSqlite = "2.7.1"
 androidxTestCore = "1.7.0"
 androidxTestMonitor = "1.8.0"
@@ -105,10 +105,10 @@ androidxLifecycleViewmodelCompose = { group = "androidx.lifecycle", name = "life
 androidxPagingCommon = { group = "androidx.paging", name = "paging-common", version.ref = "androidxPaging" }
 androidxPreferenceKtx = { group = "androidx.preference", name = "preference-ktx", version.ref = "androidxPreference" }
 androidxRecyclerview = { group = "androidx.recyclerview", name = "recyclerview", version.ref = "androidxRecyclerview" }
-androidxRoomCompiler = { group = "androidx.room", name = "room-compiler", version.ref = "androidxRoom" }
-androidxRoomPaging = { group = "androidx.room", name = "room-paging", version.ref = "androidxRoom" }
-androidxRoomRuntime = { group = "androidx.room", name = "room-runtime", version.ref = "androidxRoom" }
-androidxRoomTestingAndroid = { group = "androidx.room", name = "room-testing-android", version.ref = "androidxRoom" }
+androidxRoom3Compiler = { group = "androidx.room3", name = "room3-compiler", version.ref = "androidxRoom3" }
+androidxRoom3Paging = { group = "androidx.room3", name = "room3-paging", version.ref = "androidxRoom3" }
+androidxRoom3Runtime = { group = "androidx.room3", name = "room3-runtime", version.ref = "androidxRoom3" }
+androidxRoom3Testing = { group = "androidx.room3", name = "room3-testing", version.ref = "androidxRoom3" }
 androidxSqliteBundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "androidxSqlite" }
 androidxTestCoreKtx = { group = "androidx.test", name = "core-ktx", version.ref = "androidxTestCore" }
 androidxTestMonitor = { group = "androidx.test", name = "monitor", version.ref = "androidxTestMonitor" }
