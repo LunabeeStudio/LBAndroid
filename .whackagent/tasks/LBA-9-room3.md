@@ -1,6 +1,6 @@
 ---
 issue: LBA-9
-phase:
+phase: validated
 type: improvement
 wiki: [synchronization, common-libraries, build-and-publishing]
 note:
@@ -89,8 +89,55 @@ they name Room versions, artifacts or imports.
 
 ## Implementation
 
+Round 1 (autopilot, implementer, 3 bricks in one dispatch).
+
+- Catalog: `androidxRoom3`, `androidxRoom3Compiler`, `androidxRoom3Paging`, `androidxRoom3Runtime`,
+  `androidxRoom3Testing` at 3.0.3, plugin `androidx.room3`. Room 2 entries removed. `androidx.sqlite` stays 2.7.1:
+  the `room3-runtime-android` 3.0.3 POM depends on sqlite 2.7.1.
+- API names checked against the 3.0.3 jars: package `androidx.room3`, extension `room3 { schemaDirectory(...) }`,
+  `@ColumnTypeConverter` / `@ColumnTypeConverters`, `setDriver` and `setQueryCoroutineContext` unchanged,
+  `@DaoReturnTypeConverters(PagingSourceDaoReturnTypeConverter::class)` on `RoomRequestDao`.
+- `test-room`: `MigrationTestHelper.createDatabase`, `runMigrationsAndValidate` and `Migration.migrate` suspend in
+  Room 3, so `emptyDBFirstToLastMigration` and `filledDBAllVersionsMigration` are now `suspend` (KDoc added). The test
+  runs under `runTest`. `androidx.sqlite.execSQL` kept: it still exists in sqlite 2.7.1.
+- Demo: Room 3 requires a driver, so `SyncDemoModule` sets `AndroidSQLiteDriver()`.
+- Versions: synchronization family 3.0.0, `test-room` 2.0.0, monitoring family 4.11.0, bom 4.24.0. New
+  `CHANGELOG.MD` block dated 2026-12-18. READMEs: monitoring, synchronization-parse-room,
+  synchronization-parse-ktor-room, `common/synchronization/CLAUDE.md`.
+- Identity hash unchanged: schema files have no diff, generated `_Impl` files hold the old hashes
+  (`468c2e21…` monitoring, `b9ae77da…` sync).
+
+Proof (orchestrator run, worktree): `./gradlew --continue assemble test detekt -x :demo-wasm:assemble -x
+:extension:link{Debug,Release}FrameworkIos{Arm64,SimulatorArm64}` → BUILD SUCCESSFUL. The excluded tasks fail for
+reasons outside this task (SKIE rejects the framework name `extension`, demo-wasm binaryen repository), logged in
+`problems.md`. Tests: `GlobalRoomMigrationTestHelperTest` 4/0, `LBParseRoomPullTest` 4/0, `LBParseRoomSyncTest`
+11/0. No new warning in touched files.
+
 ## Review
 
+### validation (autopilot) · 2026-12-18
+
+- Tools: detekt green (full run, with dependency sorting). Build and tests green.
+- Lenses: style ✓ · elegance ✓ · structure ✓ · correctness ✓ · concurrency ✓.
+- Round 1: 3 minor findings, all confirmed and fixed (docs only):
+  - `CHANGELOG.MD`, parse-ktor-room `README.md`: the break line claimed every Room database of the app must move. Only
+    the database that holds the `LBRoomSyncDao` subclasses must. Fixed.
+  - `CHANGELOG.MD`: the consumer steps left out `PagingSource` DAOs, which need `room3-paging` and
+    `@DaoReturnTypeConverters(PagingSourceDaoReturnTypeConverter::class)`. Fixed.
+  - monitoring `README.md`: "a independent" → "an independent". Fixed.
+- Round 2: clean. Build, tests and detekt re-run green after the fixes.
+- Withdrawn: 0. Disputed: 0.
+
 ## Verification
+
+`verify.platform: none` (library): build + tests are the proof, no runtime check.
+
+- ✅ No Room 2 reference left (`grep androidx.room[.:"]` over `*.kt`, `*.kts`, `*.toml`: no match).
+- ✅ Build, tests and detekt green (command in `## Implementation`).
+- ✅ Schema `identityHash` unchanged for every database.
+- ✅ Monitoring `PagingSource` compiles through `room3-paging`.
+- ✅ Rebased on master after LBA-8 (SKIE removed): `./gradlew --continue assemble test detekt -x :demo-wasm:assemble`
+  → BUILD SUCCESSFUL, `:extension` iOS framework links included. `:demo-wasm:kotlinWasmBinaryenSetup` fails the same way
+  on master (`--dry-run` on `origin/master` 74abfd9), outside this change.
 
 ## Feedback
