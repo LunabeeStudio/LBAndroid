@@ -20,7 +20,7 @@ All under `common/synchronization/`. Every module's `*_VERSION` aliases `SYNCHRO
 | `synchronization-core` | KMP: JVM + iOS + wasmJs, **no Android** | Engine: operator, groups, managers, `SyncRunner`, `RequestCoalescer`, cursor-store interface |
 | `synchronization-events` | KMP: Android + iOS | `LBNetworkEventListener`, `LBAppForegroundEventListener` (platform triggers) |
 | `synchronization-core-datastore` | KMP: Android + iOS + JVM | DataStore cursor backend (keeps legacy file `com.lunabee.lbsynchronization`) |
-| `synchronization-core-room` | KMP: Android + iOS (Room/KSP) | Room cursor backend (standalone DB, `sync_timestamp` table) |
+| `synchronization-core-room` | KMP: Android + iOS (Room 3 `androidx.room3`/KSP, since 3.0.0) | Room cursor backend (standalone DB, `sync_timestamp` table) |
 | `synchronization-remote` | KMP: JVM + iOS + wasmJs, no Android | Backend-agnostic final managers over two small data-source interfaces |
 | `synchronization-core-room` (contract) | ↑ | Also holds `LBRoomSyncModel` + `LBRoomSyncDao` (`roomsyncmanager` package, moved from parse-room in 2.2.0, FQN unchanged) |
 | `synchronization-parse-ktor-room` | KMP: Android + iOS | Parse↔Room on `parse-ktor` (#373), no Parse SDK: `LBParseRoomClass` → `synchronization-remote` managers. Supersedes parse-room |
@@ -68,6 +68,7 @@ LiveQuery path: `LBParseRoomSyncManager.onLiveQueryCreateOrUpdate` does `liveQue
 - `isProcessing()` is `true` for `DownloadFinishSuccessfully` / `UploadFinishSuccessfully` (mid-pipeline, not terminal).
 - Switching DataStore → Room backend, or upgrading from `Libraries_Android` `lb-synchronization`, **re-syncs once**.
 - Parse-room keeps DAOs/`@Database` in consumer: no KSP in library, abstract `@Upsert` BaseDao pattern (see its `README.md`). Same for parse-ktor-room.
+- Room 3 (LBA-9, sync 3.0.0): `LBRoomSyncDao` annotations from `androidx.room3` → consumer DB holding its subclasses must be Room 3 too (`room3 { }` plugin, `room3-compiler`, `@ColumnTypeConverter`, `SQLiteDriver`). Other app DBs may stay Room 2 (different package). Schema + identityHash unchanged → existing `studio.lunabee.synchronization.db` opens, no migration.
 
 ## Parse↔Room on parse-ktor
 

@@ -18,7 +18,7 @@ The engine (`:synchronization-core`) is **storage-agnostic**: it persists sync c
 `SyncTimestampLocalDataSource` interface and never constructs a backend. A backend module provides the concrete
 store; the app installs it once via `LBSyncStorage.install(...)` (see "Cursor storage" below).
 `:synchronization-core-datastore` is the DataStore backend (preserves the legacy on-disk cursor file);
-`:synchronization-core-room` is the Room backend (standalone DB, monitoring-room pattern);
+`:synchronization-core-room` is the Room 3 backend (standalone DB, monitoring-room pattern);
 `:synchronization-events` ships the platform event listeners (Android/iOS foreground + connectivity)
 consumed via `LBSyncOperator.registerEventListeners(...)`. Type-safe
 accessors: `projects.synchronizationCore`, `projects.synchronizationEvents`,

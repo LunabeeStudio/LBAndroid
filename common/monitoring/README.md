@@ -18,7 +18,7 @@ Module use to share basic contracts and classes across all others modules.
 
 ## monitoring-room
 
-Get a independent Room database to store your monitoring data.
+Get an independent Room 3 database to store your monitoring data.
 
 You can simply use like this:
 ```kotlin

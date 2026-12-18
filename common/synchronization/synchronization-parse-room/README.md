@@ -22,7 +22,7 @@ This is unrelated to the module's own synced-entity Room `@Database`.
 
 ## Source-set split
 
-- **commonMain — the persistence contract** (plain Kotlin + multiplatform Room only). This lets a
+- **commonMain — the persistence contract** (plain Kotlin + multiplatform Room 3 only). This lets a
   consumer keep its synced `@Entity` classes **and** the `@Database` in commonMain.
 - **androidMain — the Parse-backed sync managers** (`Context` / Parse / coroutines / `:synchronization-core`).
   Parse queries use the Parse community **coroutines** extension artifact
@@ -59,8 +59,8 @@ abstract `@Upsert`) are now defined in `synchronization-core-room`, same package
   `api`); Room-runtime leaks into the contract (commonMain `api`). The Parse coroutines extension
   artifact is `implementation` (its extensions are called internally and never appear in a
   subclass-visible signature).
-- **No KSP/Room compiler here**: only the abstract `@Upsert` base lives here (needs the Room
-  annotations on the classpath). The concrete `@Dao` subclasses + `@Database` live in the consumer
+- **No KSP/Room 3 compiler here**: only the abstract `@Upsert` base lives here (needs the Room 3
+  annotations, `androidx.room3`, on the classpath). The concrete `@Dao` subclasses + `@Database` live in the consumer
   module and are processed by its own `kspAndroid`.
 - Distinct android namespace (`…synchronization.parseroom`) from the `:synchronization-core` artifact so
   generated `R`/`BuildConfig` don't collide.
