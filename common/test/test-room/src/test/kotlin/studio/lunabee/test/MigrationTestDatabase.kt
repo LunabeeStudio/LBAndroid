@@ -16,10 +16,10 @@
 
 package studio.lunabee.test
 
-import androidx.room.Database
-import androidx.room.Entity
-import androidx.room.PrimaryKey
-import androidx.room.RoomDatabase
+import androidx.room3.Database
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
+import androidx.room3.RoomDatabase
 
 @Entity(tableName = "Item")
 data class Item(

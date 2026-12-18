@@ -118,14 +118,14 @@ Purpose: record HTTP traffic locally, browse in in-app network inspector (see `c
 
 - Contract: `LBMonitoring` (paging, flows, upsert, flush, count) and models `LBRequest` / `LBPayload` in `common/monitoring/monitoring-core/src/commonMain/kotlin/studio/lunabee/monitoring/core/`. `androidx.paging` common exposed as `api`.
 - Producers: `LBKtorMonitoring` Ktor plugin (`monitoring` config mandatory) and `OkHttpMonitoringInterceptor`. Both **upsert twice**: on send with `statusCode = -1`, then with response, status, duration. Bodies pretty-printed when JSON, raw otherwise.
-- Storage: `LBRoomMonitoring.get(context, dispatcher)` (Android) / `get()` (iOS) returns singleton backed by own Room DB `studio.lunabee.monitoring.db`.
+- Storage: `LBRoomMonitoring.get(context, dispatcher)` (Android) / `get()` (iOS) returns singleton backed by own Room 3 DB `studio.lunabee.monitoring.db` (`androidx.room3` since 4.11.0, `implementation` only → no consumer change; paging via `room3-paging` `PagingSourceDaoReturnTypeConverter`).
 - UI: `LBUiMonitoring.init(monitoring)` once, then `LBMonitoringMainRoute(closeMonitoring)` — self-contained NavHost (request list → detail) with own Material 3 light/dark scheme.
 - **Isolation rule**: `monitoring-room` and `monitoring-ui` each run private `koinApplication` (`RoomMonitoringIsolatedContext`, `UiMonitoringIsolatedContext` + `KoinIsolatedContext`), never touch host app's Koin graph. Forget `LBUiMonitoring.init` → fails with "Did you call start()?".
 
 ## test — `test-core`, `test-room`
 
 - `test-core` (KMP, `api(kotlin-test)`): `assertNot {}` — passes when block fails assertion. `common/test/test-core/src/commonMain/kotlin/studio/lunabee/test/Asserts.kt`
-- `test-room` (Android): `GlobalRoomMigrationTestHelper` wraps Room's `MigrationTestHelper`:
+- `test-room` (Android, 2.0.0+: `api(room3-testing)`): `GlobalRoomMigrationTestHelper` wraps Room 3 `MigrationTestHelper`; both functions `suspend` (call from `runTest`), `Migration`s from `androidx.room3`:
   - `emptyDBFirstToLastMigration()` — v1 → last version.
   - `filledDBAllVersionsMigration()` — for every start version, inserts one auto-generated row per table (foreign keys off), migrates to last; catches migrations that only work on empty DBs.
 

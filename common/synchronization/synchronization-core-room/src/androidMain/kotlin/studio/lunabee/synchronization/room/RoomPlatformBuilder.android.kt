@@ -17,8 +17,8 @@
 package studio.lunabee.synchronization.room
 
 import android.content.Context
-import androidx.room.Room
-import androidx.room.RoomDatabase
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
 
 internal actual class RoomPlatformBuilder(private val context: Context) {
     actual fun builder(): RoomDatabase.Builder<SyncRoomDatabase> {

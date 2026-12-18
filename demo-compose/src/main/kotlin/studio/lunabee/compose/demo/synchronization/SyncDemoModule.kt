@@ -17,7 +17,8 @@
 package studio.lunabee.compose.demo.synchronization
 
 import android.content.Context
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -39,7 +40,9 @@ object SyncDemoModule {
             context = context,
             klass = FakeRemoteServerDatabase::class.java,
             name = FakeRemoteServerDatabase.DatabaseName,
-        ).build()
+        )
+            .setDriver(AndroidSQLiteDriver())
+            .build()
 
     @Provides
     @Singleton

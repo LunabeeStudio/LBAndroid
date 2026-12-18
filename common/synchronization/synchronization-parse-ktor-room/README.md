@@ -16,8 +16,12 @@ dependencies {
 ```
 
 It exposes `parse-ktor`, `synchronization-remote` and `synchronization-core-room` (`LBRoomSyncModel`,
-`LBRoomSyncDao`, the Room runtime) as `api`. Install a cursor store at startup, as for any manager
+`LBRoomSyncDao`, the Room 3 runtime) as `api`. Install a cursor store at startup, as for any manager
 (`LBSyncStorage.install(…)`).
+
+The database that holds your `LBRoomSyncDao` subclasses must use Room 3, with its entities, DAOs and converters: imports from `androidx.room3` (`@Entity`, `@Dao`, `@Query`, …), the
+`androidx.room3` Gradle plugin and `room3-compiler` through KSP, `@ColumnTypeConverter` instead of `@TypeConverter`,
+and a `SQLiteDriver` on your `@Database` builder.
 
 ## Declaring a class
 

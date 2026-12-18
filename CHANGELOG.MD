@@ -5,6 +5,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres    
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2026-12-18
+
+```
+Monitoring Core 4.11.0
+Monitoring Ktor 4.11.0
+Monitoring Okhttp 4.11.0
+Monitoring Room 4.11.0
+Synchronization Core 3.0.0
+Synchronization Events 3.0.0
+Synchronization Core-Datastore 3.0.0
+Synchronization Core-Room 3.0.0
+Synchronization Parse-Ktor-Room 3.0.0
+Synchronization Parse-Room 3.0.0
+Synchronization Remote 3.0.0
+Test Room 2.0.0
+bom 4.24.0
+```
+
+- Move the Room modules from Room 2 (`androidx.room` 2.8.5) to Room 3 (`androidx.room3` 3.0.3)
+- `monitoring-room` uses Room 3 internally. `LBRoomMonitoring.get` does not change, and the stored database opens as
+  before, with no migration
+- The other monitoring modules, and `synchronization-events`, `synchronization-core-datastore` and
+  `synchronization-remote`, only move to the new version
+- `synchronization-core-room` uses Room 3 internally. Its database file opens as before, with no migration
+- **break:** `LBRoomSyncDao` and `SyncRoomDatabase` come from Room 3, so the database that holds your `LBRoomSyncDao`
+  subclasses, with its entities, DAOs and converters, must move to Room 3 as well. Other Room 2 databases of your app
+  can stay on Room 2. This applies to `synchronization-core-room`, `synchronization-parse-room` and
+  `synchronization-parse-ktor-room`
+- **break:** in your DAOs, entities and databases, change the imports from `androidx.room` to `androidx.room3`, and
+  rename `@TypeConverter` to `@ColumnTypeConverter` and `@TypeConverters` to `@ColumnTypeConverters`
+- **break:** apply the `androidx.room3` Gradle plugin (its extension is `room3 { schemaDirectory(...) }`) and use
+  `androidx.room3:room3-compiler` through KSP, instead of the `androidx.room` plugin and `room-compiler`. Room 3 needs
+  a `SQLiteDriver` on your database builder, and every DAO function must be `suspend` or return a `Flow`. A DAO that
+  returns a `PagingSource` needs `androidx.room3:room3-paging` and
+  `@DaoReturnTypeConverters(PagingSourceDaoReturnTypeConverter::class)` on the DAO
+- **break:** `GlobalRoomMigrationTestHelper.emptyDBFirstToLastMigration` and `filledDBAllVersionsMigration` are now
+  `suspend` functions: call them from `runTest`. `test-room` exposes `androidx.room3:room3-testing`, so build your
+  `MigrationTestHelper` and your `Migration` classes from `androidx.room3` too. `Migration.migrate` is a `suspend`
+  function in Room 3
+- Demo: the fake server database of the synchronization demo uses Room 3
+
 ## 2026-12-14
 
 ```

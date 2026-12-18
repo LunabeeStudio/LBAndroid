@@ -34,7 +34,7 @@ kotlin {
         }
 
         commonMain.dependencies {
-            api(libs.androidxRoomRuntime)
+            api(libs.androidxRoom3Runtime)
 
             api(projects.synchronizationCoreRoom)
         }
