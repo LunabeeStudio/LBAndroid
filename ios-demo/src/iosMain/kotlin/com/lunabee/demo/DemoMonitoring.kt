@@ -23,5 +23,5 @@ import studio.lunabee.monitoring.room.LBRoomMonitoring
  * Room-backed [LBMonitoring] shared by the iOS demo screens.
  */
 object DemoMonitoring {
-    val monitoring: LBMonitoring by lazy { LBRoomMonitoring.get() }
+    val monitoring: LBMonitoring = LBRoomMonitoring.get()
 }
