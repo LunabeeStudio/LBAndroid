@@ -24,13 +24,24 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 
-internal actual class RoomPlatformBuilder(private val directory: String = documentDirectory()) {
+internal actual class RoomPlatformBuilder(directory: String = documentDirectory()) {
     private val dbFilePath: String = "$directory/$DatabaseName"
 
     actual fun builder(): RoomDatabase.Builder<SyncRoomDatabase> {
         return Room.databaseBuilder<SyncRoomDatabase>(name = dbFilePath)
     }
+
+    @OptIn(ExperimentalForeignApi::class)
+    actual fun deleteDatabaseFiles() {
+        val fileManager = NSFileManager.defaultManager
+        DatabaseFileSuffixes
+            .map { suffix -> dbFilePath + suffix }
+            .filter { path -> fileManager.fileExistsAtPath(path) }
+            .forEach { path -> fileManager.removeItemAtPath(path = path, error = null) }
+    }
 }
+
+private val DatabaseFileSuffixes: List<String> = listOf("", "-journal", "-wal", "-shm")
 
 @OptIn(ExperimentalForeignApi::class)
 private fun documentDirectory(): String {

@@ -17,7 +17,14 @@
 package studio.lunabee.synchronization.room
 
 import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.SQLiteException
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import studio.lunabee.logger.LBLogger
+import studio.lunabee.synchronization.LogTag
+import studio.lunabee.synchronization.room.dao.SyncTimestampDao
 import studio.lunabee.synchronization.store.SyncKey
 import studio.lunabee.synchronization.store.SyncTimestampLocalDataSource
 import kotlin.time.Instant
@@ -26,30 +33,78 @@ import kotlin.time.Instant
  * [SyncTimestampLocalDataSource] backed by a Room database. Obtain one through a platform factory
  * (`Context.roomSyncTimestampLocalDataSource()` on Android, `roomSyncTimestampLocalDataSource()` on iOS) rather than
  * constructing it directly.
+ *
+ * The database only holds sync cursors. When SQLite reports its file as corrupt or not a database, the file is
+ * deleted and created again empty, the failure is logged as an error, and the call runs again on the new file: every
+ * manager then reads as never synced and its next sync downloads everything again.
  */
 class RoomSyncTimestampLocalDataSource internal constructor(
-    platformBuilder: RoomPlatformBuilder,
-    driver: SQLiteDriver,
-    dispatcher: CoroutineDispatcher?,
+    private val platformBuilder: RoomPlatformBuilder,
+    private val driver: SQLiteDriver,
+    private val dispatcher: CoroutineDispatcher?,
 ) : SyncTimestampLocalDataSource {
 
-    private val database: SyncRoomDatabase = getRoomDb(builder = platformBuilder, driver = driver, dispatcher = dispatcher)
+    private val databaseMutex: Mutex = Mutex()
+    private var database: SyncRoomDatabase = openDatabase()
 
     override suspend fun lastServerSyncDate(syncKey: SyncKey): Instant? =
-        database.syncTimestampDao().getServerDate(syncKey)
+        withDao { getServerDate(syncKey) }
 
     override suspend fun lastSuccessfulSyncDate(syncKey: SyncKey): Instant? =
-        database.syncTimestampDao().getLocalDate(syncKey)
+        withDao { getLocalDate(syncKey) }
 
     override suspend fun saveSyncDates(syncKey: SyncKey, serverDate: Instant?, localDate: Instant?) {
-        database.syncTimestampDao().saveSyncDates(syncKey = syncKey, serverDate = serverDate, localDate = localDate)
+        withDao { saveSyncDates(syncKey = syncKey, serverDate = serverDate, localDate = localDate) }
     }
 
     override suspend fun clear(syncKey: SyncKey) {
-        database.syncTimestampDao().delete(syncKey)
+        withDao { delete(syncKey) }
     }
 
     override suspend fun clearAll() {
-        database.syncTimestampDao().clearAll()
+        withDao { clearAll() }
     }
+
+    private suspend fun <T> withDao(block: suspend SyncTimestampDao.() -> T): T = databaseMutex.withLock {
+        try {
+            database.syncTimestampDao().block()
+        } catch (e: SQLiteException) {
+            if (!e.isUnreadableDatabase()) throw e
+            rebuildDatabase(cause = e)
+            database.syncTimestampDao().block()
+        }
+    }
+
+    private fun rebuildDatabase(cause: SQLiteException) {
+        logger.e(
+            messageString = "Sync timestamp database is unreadable, deleting it: every manager will sync from scratch",
+            throwable = cause,
+        )
+        database.close()
+        platformBuilder.deleteDatabaseFiles()
+        database = openDatabase()
+    }
+
+    private fun openDatabase(): SyncRoomDatabase = getRoomDb(builder = platformBuilder, driver = driver, dispatcher = dispatcher)
+}
+
+private val logger: Logger = LBLogger.get("$LogTag ${RoomSyncTimestampLocalDataSource::class.simpleName}")
+
+private val SQLiteErrorCodeRegex: Regex = Regex("^Error code: (\\d+)")
+private const val PrimaryResultCodeMask: Int = 0xFF
+private const val SQLiteCorrupt: Int = 11
+private const val SQLiteNotADatabase: Int = 26
+
+/**
+ * Whether SQLite failed with `SQLITE_CORRUPT` or `SQLITE_NOTADB` (extended codes included), read from the
+ * `Error code: <code>` message the androidx.sqlite drivers throw.
+ */
+internal fun SQLiteException.isUnreadableDatabase(): Boolean {
+    val errorCode = message
+        ?.let { SQLiteErrorCodeRegex.find(it) }
+        ?.groupValues
+        ?.get(1)
+        ?.toIntOrNull()
+        ?: return false
+    return (errorCode and PrimaryResultCodeMask) in setOf(SQLiteCorrupt, SQLiteNotADatabase)
 }

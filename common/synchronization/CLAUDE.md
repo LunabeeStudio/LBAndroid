@@ -166,7 +166,11 @@ DataStore-based app to Room **re-syncs once**. Every factory returns a process-w
 (safe to call repeatedly; later calls ignore the parameters). The Room factories default to
 `BundledSQLiteDriver` (own SQLite, version-stable) but accept any `SQLiteDriver` —
 `roomSyncTimestampLocalDataSource(driver = AndroidSQLiteDriver())` to use the platform SQLite instead — and
-leave Room's default query context unless a `dispatcher` is passed.
+leave Room's default query context unless a `dispatcher` is passed. The Room store only holds cursors, so when
+SQLite reports its file as corrupt or not a database (`SQLITE_CORRUPT` / `SQLITE_NOTADB`, read from the androidx.sqlite
+`Error code: <n>` message), `RoomSyncTimestampLocalDataSource` logs the error, deletes the file and runs the call
+again on a new empty one: every manager reads as never synced and re-downloads. Its calls are serialized by a `Mutex`
+so the rebuild never closes the database under another call.
 
 Because the read is I/O, the **read/reset API is `suspend`**: `lastSuccessfulSyncDate()`,
 `resetTimeStamp()`, `LBSyncOperator.resetAllTimestamps()`. Status is **not seeded in the constructor** —
@@ -308,13 +312,15 @@ Standard repo flow (see root `AGENTS.MD`). Quick reference:
 ./gradlew :synchronization-parse-ktor-room:testAndroidHostTest :synchronization-parse-ktor-room:iosSimulatorArm64Test # Parse<->Room managers over FakeParseServer (commonTest)
 ./gradlew :synchronization-remote:jvmTest                     # remote managers over in-memory fakes (commonTest)
 ./gradlew :synchronization-core-datastore:testAndroidHostTest # DataStore round-trip tests on the JVM host
+./gradlew :synchronization-core-room:iosSimulatorArm64Test    # Room store on a real file (corrupt-file rebuild)
 ./gradlew detekt -Pstudio.lunabee.detekt.skipDependencySorting   # drop the flag if *.gradle*/*.toml changed
 ```
 
 Engine unit tests (`SyncRunner`, manager pipeline, group, operator, combined flows) live in
 `commonTest`, run on the JVM target (`jvmTest`) with `runTest` + virtual time and an in-memory
-`SyncTimestampLocalDataSource` fake — no device needed. The DataStore backend has its own round-trip tests; the Room backend has none (no
-context-free host DB builder, matching `monitoring-room`) — it shares the `SyncTimestampLocalDataSource` contract.
+`SyncTimestampLocalDataSource` fake — no device needed. The DataStore backend has its own round-trip tests; the Room
+backend tests live in `iosTest` (`./gradlew :synchronization-core-room:iosSimulatorArm64Test`, real file and
+`BundledSQLiteDriver` in a temporary folder), because Android has no context-free host DB builder.
 
 The events, backend and parse-room modules opt into `kotlin.time.ExperimentalTime` where needed and
 each keep a distinct android namespace (`…events`, `…datastore`, `…room`, `…parseroom`) so generated
