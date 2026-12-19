@@ -16,6 +16,8 @@
 
 package studio.lunabee.synchronization.room
 
+import androidx.sqlite.SQLiteDriver
+import kotlinx.coroutines.CoroutineDispatcher
 import studio.lunabee.synchronization.store.SyncKey
 import studio.lunabee.synchronization.store.SyncTimestampLocalDataSource
 import kotlin.time.Instant
@@ -25,7 +27,13 @@ import kotlin.time.Instant
  * (`Context.roomSyncTimestampLocalDataSource()` on Android, `roomSyncTimestampLocalDataSource()` on iOS) rather than
  * constructing it directly.
  */
-class RoomSyncTimestampLocalDataSource internal constructor(private val database: SyncRoomDatabase) : SyncTimestampLocalDataSource {
+class RoomSyncTimestampLocalDataSource internal constructor(
+    platformBuilder: RoomPlatformBuilder,
+    driver: SQLiteDriver,
+    dispatcher: CoroutineDispatcher?,
+) : SyncTimestampLocalDataSource {
+
+    private val database: SyncRoomDatabase = getRoomDb(builder = platformBuilder, driver = driver, dispatcher = dispatcher)
 
     override suspend fun lastServerSyncDate(syncKey: SyncKey): Instant? =
         database.syncTimestampDao().getServerDate(syncKey)

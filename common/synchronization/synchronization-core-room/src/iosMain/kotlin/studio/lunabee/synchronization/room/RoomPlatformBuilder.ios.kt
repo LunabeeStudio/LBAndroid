@@ -24,21 +24,22 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 
-internal actual class RoomPlatformBuilder {
+internal actual class RoomPlatformBuilder(private val directory: String = documentDirectory()) {
+    private val dbFilePath: String = "$directory/$DatabaseName"
+
     actual fun builder(): RoomDatabase.Builder<SyncRoomDatabase> {
-        val dbFilePath = "${fileDirectory()}/$DatabaseName"
         return Room.databaseBuilder<SyncRoomDatabase>(name = dbFilePath)
     }
+}
 
-    @OptIn(ExperimentalForeignApi::class)
-    private fun fileDirectory(): String {
-        val documentDirectory: NSURL? = NSFileManager.defaultManager.URLForDirectory(
-            directory = NSDocumentDirectory,
-            inDomain = NSUserDomainMask,
-            appropriateForURL = null,
-            create = false,
-            error = null,
-        )
-        return requireNotNull(documentDirectory?.path)
-    }
+@OptIn(ExperimentalForeignApi::class)
+private fun documentDirectory(): String {
+    val documentDirectory: NSURL? = NSFileManager.defaultManager.URLForDirectory(
+        directory = NSDocumentDirectory,
+        inDomain = NSUserDomainMask,
+        appropriateForURL = null,
+        create = false,
+        error = null,
+    )
+    return requireNotNull(documentDirectory?.path)
 }
