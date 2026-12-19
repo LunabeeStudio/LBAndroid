@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres    
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## BOM 4.25.1 (2026-12-19)
+
+```
+studio.lunabee.synchronization:synchronization-core-room:3.0.1
+studio.lunabee:bom:4.25.1
+```
+
+- `synchronization-core-room` no longer crashes when its database file is corrupt or not a database (SQLite error 11
+  or 26): it logs the error, deletes the file and creates it again empty. It only holds sync dates, so every manager
+  reads as never synced and its next sync downloads everything again
+
 ## BOM 4.25.0 (2026-12-18)
 
 ```

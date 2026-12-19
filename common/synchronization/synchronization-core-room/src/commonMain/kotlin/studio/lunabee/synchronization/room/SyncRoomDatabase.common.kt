@@ -40,6 +40,11 @@ abstract class SyncRoomDatabase : RoomDatabase() {
 
 internal expect class RoomPlatformBuilder {
     fun builder(): RoomDatabase.Builder<SyncRoomDatabase>
+
+    /**
+     * Deletes the database file and its journal files. Call it only once the database is closed.
+     */
+    fun deleteDatabaseFiles()
 }
 
 /**

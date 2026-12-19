@@ -27,4 +27,8 @@ internal actual class RoomPlatformBuilder(private val context: Context) {
             name = context.getDatabasePath(DatabaseName).absolutePath,
         )
     }
+
+    actual fun deleteDatabaseFiles() {
+        context.deleteDatabase(DatabaseName)
+    }
 }

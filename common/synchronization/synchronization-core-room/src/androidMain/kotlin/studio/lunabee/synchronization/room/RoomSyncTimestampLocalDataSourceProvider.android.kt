@@ -39,11 +39,8 @@ import studio.lunabee.synchronization.store.SyncTimestampLocalDataSource
 fun Context.roomSyncTimestampLocalDataSource(
     driver: SQLiteDriver = BundledSQLiteDriver(),
     dispatcher: CoroutineDispatcher? = null,
-): SyncTimestampLocalDataSource {
-    val database = getRoomDb(
-        builder = RoomPlatformBuilder(context = applicationContext),
-        driver = driver,
-        dispatcher = dispatcher,
-    )
-    return RoomSyncTimestampLocalDataSource(database = database)
-}
+): SyncTimestampLocalDataSource = RoomSyncTimestampLocalDataSource(
+    platformBuilder = RoomPlatformBuilder(context = applicationContext),
+    driver = driver,
+    dispatcher = dispatcher,
+)
