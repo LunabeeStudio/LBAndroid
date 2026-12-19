@@ -44,6 +44,12 @@ kotlin {
 
             api(projects.synchronizationCore)
         }
+        iosTest.dependencies {
+            implementation(project.dependencies.platform(libs.kotlinxCoroutinesBom))
+
+            implementation(libs.kotlinTest)
+            implementation(libs.kotlinxCoroutinesTest)
+        }
     }
 }
 
