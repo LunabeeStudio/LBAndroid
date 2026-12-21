@@ -319,8 +319,14 @@ Standard repo flow (see root `AGENTS.MD`). Quick reference:
 Engine unit tests (`SyncRunner`, manager pipeline, group, operator, combined flows) live in
 `commonTest`, run on the JVM target (`jvmTest`) with `runTest` + virtual time and an in-memory
 `SyncTimestampLocalDataSource` fake — no device needed. The DataStore backend has its own round-trip tests; the Room
-backend tests live in `iosTest` (`./gradlew :synchronization-core-room:iosSimulatorArm64Test`, real file and
-`BundledSQLiteDriver` in a temporary folder), because Android has no context-free host DB builder.
+backend tests live in `commonTest` and run on both platforms (`./gradlew :synchronization-core-room:allTests`), on a
+real file and `BundledSQLiteDriver`: in a temporary folder on the iOS simulator, in the Robolectric app's database
+folder on the Android host. `PlatformTest` (Robolectric runner on Android) and `TestDatabaseFile` are their
+expect/actual helpers. The bundled driver's Android variant only ships device `.so` files, so the build extracts the
+host library from `sqlite-bundled-jvm` and points the driver at it through the `androidx.sqlite.driver.bundled.path`
+and `.name` system properties; the module's host tests run on JUnit 4 (`useJUnit()`), which Robolectric needs.
+`SQLiteExceptionTest` pins the `Error code: <n>` message the rebuild reads: an androidx.sqlite update that changes it
+fails there instead of silently disabling the rebuild.
 
 The events, backend and parse-room modules opt into `kotlin.time.ExperimentalTime` where needed and
 each keep a distinct android namespace (`…events`, `…datastore`, `…room`, `…parseroom`) so generated

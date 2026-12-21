@@ -16,13 +16,17 @@
 
 package studio.lunabee.synchronization.room
 
+import androidx.sqlite.SQLiteException
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.test.runTest
 import studio.lunabee.synchronization.store.SyncKey
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class RoomSyncTimestampLocalDataSourceTest : PlatformTest() {
@@ -58,6 +62,17 @@ class RoomSyncTimestampLocalDataSourceTest : PlatformTest() {
 
         assertEquals(localDate, dataSource.lastSuccessfulSyncDate(syncKey))
         assertEquals(serverDate, dataSource.lastServerSyncDate(syncKey))
+    }
+
+    @Test
+    fun otherSQLiteErrorIsThrownAndKeepsTheFile() = runTest {
+        databaseFile.replaceWithDirectory()
+        val dataSource = newDataSource()
+
+        val error = assertFailsWith<SQLiteException> { dataSource.lastSuccessfulSyncDate(syncKey) }
+
+        assertFalse(error.isUnreadableDatabase(), "Unexpected error: ${error.message}")
+        assertTrue(databaseFile.exists(), "The database path was deleted on a non-corruption error")
     }
 
     private fun newDataSource(): RoomSyncTimestampLocalDataSource = RoomSyncTimestampLocalDataSource(
