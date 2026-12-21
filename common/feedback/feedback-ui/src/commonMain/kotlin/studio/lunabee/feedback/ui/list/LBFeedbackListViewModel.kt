@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import studio.lunabee.feedback.core.client.LBFeedbackClient
 import studio.lunabee.feedback.core.model.LBFeedbackItem
@@ -76,7 +76,7 @@ internal class LBFeedbackListViewModel(
     }
 
     private fun rowOf(item: LBFeedbackItem): LBFeedbackListRow {
-        val dateTime = item.createdAt.toLocalDateTime(TimeZone.currentSystemDefault())
+        val dateTime = item.createdAt.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         val time = "${dateTime.hour.toString().padStart(2, '0')}:${dateTime.minute.toString().padStart(2, '0')}"
         return LBFeedbackListRow(
             remoteId = item.remoteId,

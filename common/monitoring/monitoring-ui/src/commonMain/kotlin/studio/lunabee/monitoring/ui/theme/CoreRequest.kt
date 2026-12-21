@@ -40,7 +40,7 @@ import studio.lunabee.monitoring.core.LBRequest
 import studio.lunabee.monitoring.ui.res.CoreDrawable
 import studio.lunabee.monitoring.ui.res.CoreString
 import kotlin.time.Clock
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.format
 import kotlinx.datetime.format.DateTimeComponents
 import org.jetbrains.compose.resources.painterResource
@@ -131,7 +131,7 @@ internal fun CoreRequest(
                         resource = CoreString.networkRequestListSendingAt,
                         request.sendingAt.format(
                             DateTimeComponents.Formats.RFC_1123,
-                            TimeZone.currentSystemDefault().offsetAt(Clock.System.now()),
+                            TimeZoneContext.System.currentTimeZone().offsetAt(Clock.System.now()),
                         ),
                     ),
                     style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
