@@ -100,11 +100,16 @@ private const val SQLiteNotADatabase: Int = 26
  * `Error code: <code>` message the androidx.sqlite drivers throw.
  */
 internal fun SQLiteException.isUnreadableDatabase(): Boolean {
-    val errorCode = message
-        ?.let { SQLiteErrorCodeRegex.find(it) }
-        ?.groupValues
-        ?.get(1)
-        ?.toIntOrNull()
-        ?: return false
+    val errorCode = sqliteErrorCode() ?: return false
     return (errorCode and PrimaryResultCodeMask) in setOf(SQLiteCorrupt, SQLiteNotADatabase)
 }
+
+/**
+ * The SQLite result code of this exception, read from the `Error code: <code>` message the androidx.sqlite drivers
+ * throw, or `null` when the message does not start that way.
+ */
+internal fun SQLiteException.sqliteErrorCode(): Int? = message
+    ?.let { SQLiteErrorCodeRegex.find(it) }
+    ?.groupValues
+    ?.get(1)
+    ?.toIntOrNull()
