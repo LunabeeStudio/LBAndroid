@@ -110,6 +110,7 @@ androidxRoom3Paging = { group = "androidx.room3", name = "room3-paging", version
 androidxRoom3Runtime = { group = "androidx.room3", name = "room3-runtime", version.ref = "androidxRoom3" }
 androidxRoom3Testing = { group = "androidx.room3", name = "room3-testing", version.ref = "androidxRoom3" }
 androidxSqliteBundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "androidxSqlite" }
+androidxSqliteBundledJvm = { group = "androidx.sqlite", name = "sqlite-bundled-jvm", version.ref = "androidxSqlite" }
 androidxTestCoreKtx = { group = "androidx.test", name = "core-ktx", version.ref = "androidxTestCore" }
 androidxTestMonitor = { group = "androidx.test", name = "monitor", version.ref = "androidxTestMonitor" }
 androidxTestRunner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
