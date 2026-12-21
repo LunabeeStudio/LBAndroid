@@ -28,6 +28,9 @@ kotlin {
     android {
         namespace = "studio.lunabee.synchronization.room"
         minSdk = AndroidConfig.SynchronizationMinSdk
+
+        withHostTest {
+        }
     }
 
     sourceSets {
@@ -44,21 +47,52 @@ kotlin {
 
             api(projects.synchronizationCore)
         }
-        iosTest.dependencies {
+        commonTest.dependencies {
             implementation(project.dependencies.platform(libs.kotlinxCoroutinesBom))
 
             implementation(libs.kotlinTest)
             implementation(libs.kotlinxCoroutinesTest)
         }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.androidxTestCoreKtx)
+            implementation(libs.robolectric)
+        }
     }
+}
+
+val sqliteHostNative: Configuration by configurations.creating {
+    isTransitive = false
 }
 
 dependencies {
     add("kspAndroid", libs.androidxRoom3Compiler)
     add("kspIosArm64", libs.androidxRoom3Compiler)
     add("kspIosSimulatorArm64", libs.androidxRoom3Compiler)
+    sqliteHostNative(libs.androidxSqliteBundledJvm)
 
     lintPublish(projects.synchronizationChecks)
+}
+
+val extractSqliteHostNative: TaskProvider<Sync> = tasks.register<Sync>("extractSqliteHostNative") {
+    from(sqliteHostNative.elements.map { jars -> jars.map { zipTree(it) } })
+    include("natives/**")
+    into(layout.buildDirectory.dir("sqliteHostNative"))
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnit()
+    val osName = System.getProperty("os.name").lowercase()
+    val isArm = System.getProperty("os.arch") in setOf("aarch64", "arm64")
+    val (nativeFolder, nativeName) = when {
+        osName.contains("mac") -> "osx_arm64" to "libsqliteJni.dylib"
+        osName.contains("linux") && isArm -> "linux_arm64" to "libsqliteJni.so"
+        osName.contains("linux") -> "linux_x64" to "libsqliteJni.so"
+        else -> "windows_x64" to "sqliteJni.dll"
+    }
+    val nativeDirectory = layout.buildDirectory.dir("sqliteHostNative/natives/$nativeFolder").get().asFile
+    dependsOn(extractSqliteHostNative)
+    systemProperty("androidx.sqlite.driver.bundled.path", nativeDirectory.absolutePath)
+    systemProperty("androidx.sqlite.driver.bundled.name", nativeName)
 }
 
 room3 {
