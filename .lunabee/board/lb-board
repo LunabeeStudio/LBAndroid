@@ -10,13 +10,13 @@ Ticket = Plane work item, id = its key "CUM-12". A branch or PR belongs to the t
 variables PLANE_* (`provision` writes them); the Plane API key from env PLANE_API_KEY only.
 
 States: todo → grilling (claim) → grilled (spec pushed) → coding (claim) → review (PR opened) → done (PR merged),
-plus canceled. Claims are git refs refs/lb-claims/<key>/<phase> on the GitHub repo: atomic, one holder. Priority =
-card order. Sprint = a parent card labeled lb-sprint; milestone = a module;
+plus canceled. Claims are Plane work item claims (Lunabee's Plane fork, 1.5.2-2+): atomic, one holder per ticket and
+phase. Priority = card order. Sprint = a parent card labeled lb-sprint; milestone = a module;
 dependency = a "blocked by" relation. whackagent (rlatapy-luna/whackagent) runs its Plane board on this script.
 
 Shared board: several repositories on one Plane project, one repository per ticket. A ticket's repository is its
 label under the lb-repo group; PLANE_REPO_LABEL names this repository's. Its claims, branches, spec and PRs live
-there only, so claims stay one ref, one holder. Another repository's ticket is never claimed or moved from here: a
+there only, so a ticket has one holder. Another repository's ticket is never claimed or moved from here: a
 PR here naming it is a companion change, only linked on its card. An unlabeled ticket becomes this repository's on
 its first claim, spec push or PR.
 
@@ -47,7 +47,6 @@ STATES = ["todo", "grilling", "grilled", "coding", "review", "done"]
 # Phase claimed → states the ticket may be in when the claim is taken. `grilled` → `grilling` = re-grill: the spec
 # is rewritten on the same branch, and the push hook moves it back to `grilled`.
 CLAIM_FROM = {"grilling": {"todo", "grilled"}, "coding": {"todo", "grilled", "review"}}
-CLAIM_NAMESPACE = "lb-claims"
 IGNORE_LABEL = "lb-ignore"
 SPRINT_LABEL = "lb-sprint"
 REPO_LABEL_GROUP = "lb-repo"  # shared board: a ticket's repository = its label under this group
@@ -220,8 +219,9 @@ PLANE_BOT = "board-keeper"
 PLANE_MEMBER_ROLE = 15
 
 
-def plane_call(url, method, path, body=None, missing=()):
-    """(data, headers) of one /api/v1 call. HTTP 429 → sleep Retry-After, retry (bounded); `missing` codes → None."""
+def plane_call(url, method, path, body=None, missing=(), accept=()):
+    """(data, headers) of one /api/v1 call. HTTP 429 → sleep Retry-After, retry (bounded); `missing` codes → None;
+    `accept` codes → their body, as a success's."""
     key = os.environ.get(PLANE_KEY_ENV)
     if not key:
         raise Failure(f"{PLANE_KEY_ENV} not set — export the Plane API key in this shell (never in the repo or config)")
@@ -246,6 +246,8 @@ def plane_call(url, method, path, body=None, missing=()):
                 continue
             if error.code in missing:
                 return None, error.headers
+            if error.code in accept:
+                return (json.loads(raw) if raw else None), error.headers
             try:
                 reason = json.loads(raw)
                 reason = reason.get("error") or reason.get("detail") or reason
@@ -257,8 +259,8 @@ def plane_call(url, method, path, body=None, missing=()):
     raise Failure(f"Plane {method} {path}: still rate limited after {PLANE_TRIES} tries")
 
 
-def plane_api(url, method, path, body=None, missing=()):
-    return plane_call(url, method, path, body, missing)[0]
+def plane_api(url, method, path, body=None, missing=(), accept=()):
+    return plane_call(url, method, path, body, missing, accept)[0]
 
 
 def plane_all(url, path):
@@ -901,7 +903,7 @@ class Board:
     Canceled), priority order = sort_order, excluded = label lb-ignore, blocked by = relation blocked_by, sprint =
     parent work item labeled lb-sprint, milestone = module (one per ticket, the board enforces it). Pull request =
     work-item link (the hooks add it). Account = the Plane user owning the API key (shown by display name, compared by
-    id), not the GitHub login that writes claim refs, branches and PRs."""
+    id), not the GitHub login that writes branches and PRs."""
 
     def __init__(self, config):
         self.config = config
@@ -952,8 +954,8 @@ class Board:
     def base(self):
         return f"workspaces/{self.config['workspace']}/projects/{self.config['project_id']}"
 
-    def api(self, method, path, body=None, missing=()):
-        return plane_api(self.config["plane_url"], method, path, body, missing)
+    def api(self, method, path, body=None, missing=(), accept=()):
+        return plane_api(self.config["plane_url"], method, path, body, missing, accept)
 
     # ------------------------------------------------ reading
 
@@ -1648,37 +1650,49 @@ class Board:
 # ---------------------------------------------------------------- claims, branches and specs (code host)
 
 
+def utc(stamp):
+    """ISO time in UTC to the second, "2026-11-03T08:00:00Z": Plane's and GitHub's stamps compare and print alike."""
+    when = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    return when.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def claims_path(config, item_id=None):
+    base = f"workspaces/{config['workspace']}/projects/{config['project_id']}"
+    return f"{base}/work-items/{item_id}/claims/" if item_id else f"{base}/work-item-claims/"
+
+
+def plane_claim(config, row):
+    """A claim of Plane's API as the board shows it. `account` = the Plane user who took it; `assigned` = the login
+    the claim assigned, if it did, so `release` gives back only that."""
+    return {
+        "number": f"{config['project_key']}-{row['sequence_id']}",
+        "phase": row["phase"],
+        "agent": row["agent"],
+        "since": utc(row["created_at"]),
+        "account": row.get("created_by"),
+        "assigned": (row.get("metadata") or {}).get("assigned"),
+        "item_id": row["work_item"],
+    }
+
+
 def claims(config, number=None):
-    """Live claims, all of them or one ticket's. Map by number, or list when number given."""
-    scope = f"{CLAIM_NAMESPACE}/{number}/" if number is not None else f"{CLAIM_NAMESPACE}/"
-    code, data = rest("GET", f"repos/{config['repo']}/git/matching-refs/{scope}", check=False)
-    if code != 0 or not isinstance(data, list):
-        message = data.get("message", "gh api failed") if isinstance(data, dict) else "gh api failed"
-        raise Failure(f"could not list claims: {message}")
+    """Live claims, all of them (map by number) or one ticket's (list)."""
+    try:
+        rows = plane_all(config["plane_url"], claims_path(config))
+    except Failure as failure:
+        if "HTTP 404" in str(failure):
+            raise Failure(f"Plane at {config['plane_url']} has no work item claims: it needs Lunabee's fork, 1.5.2-2 or later")
+        raise
     found = {}
-    for ref in data:
-        _, _, held_by, phase = ref["ref"].split("/", 3)
-        found.setdefault(held_by, []).append({"phase": phase, "sha": ref["object"]["sha"]})
+    for claim in (plane_claim(config, row) for row in rows):
+        found.setdefault(claim.pop("number"), []).append(claim)
     return found if number is None else found.get(number, [])
 
 
-def claim_fields(config, sha):
-    """Trailer lines of a claim commit (agent, claimed, account, assigned), plus its commit date."""
-    commit = rest("GET", f"repos/{config['repo']}/git/commits/{sha}")
-    fields = dict(line.split(": ", 1) for line in commit["message"].splitlines()[1:] if ": " in line)
-    return {**fields, "date": commit["committer"]["date"]}
-
-
-def claim_owner(config, sha):
-    fields = claim_fields(config, sha)
-    return {"agent": fields.get("agent", "?"), "since": fields["date"]}
-
-
-def with_claims(config, ticket, held, with_owners=False, keep_sha=False):
-    """The board's ticket with its live claims (owner fields resolved on demand, one call per claim)."""
-    if with_owners:
-        held = [{**c, **claim_owner(config, c["sha"])} for c in held]
-    ticket["claims"] = [dict(c) if keep_sha else {k: v for k, v in c.items() if k != "sha"} for c in held]
+def with_claims(config, ticket, held, with_owners=False):
+    """The board's ticket with its live claims: phase only, or with their owner (agent, since)."""
+    shown = ("phase", "agent", "since") if with_owners else ("phase",)
+    ticket["claims"] = [{k: c[k] for k in shown} for c in held]
     return ticket
 
 
@@ -1690,9 +1704,15 @@ def claim_held(config, number, phase):
     return any(c["phase"] == phase for c in claims(config, number))
 
 
+def release_claim(config, claim):
+    """Delete one claim; already gone is fine. Assignees stay: only review and done change them."""
+    plane_api(config["plane_url"], "DELETE", f"{claims_path(config, claim['item_id'])}{claim['phase']}/", missing=(404,))
+
+
 def drop_claim(config, number, phase):
-    """Delete a claim ref; already gone is fine. Assignees stay: only review and done change them."""
-    rest("DELETE", f"repos/{config['repo']}/git/refs/{CLAIM_NAMESPACE}/{number}/{phase}", check=False)
+    for claim in claims(config, number):
+        if claim["phase"] == phase:
+            release_claim(config, claim)
 
 
 def agent_id(explicit=None):
@@ -1705,14 +1725,6 @@ def agent_id(explicit=None):
     except (OSError, subprocess.CalledProcessError):
         where = os.getcwd()
     return f"{socket.gethostname().split('.')[0]}:{where}"
-
-
-def claim_tree(config):
-    """One-file tree for claim commits. Never reuse a branch tree: once it holds `.github/workflows/`, GitHub refuses
-    (404) a ref to a commit adding workflow files unless the token has the `workflow` scope."""
-    return rest("POST", f"repos/{config['repo']}/git/trees", {
-        "tree": [{"path": "CLAIM", "mode": "100644", "type": "blob", "content": "lb-board claim\n"}],
-    })["sha"]
 
 
 def ticket_branches(board):
@@ -1783,16 +1795,9 @@ def op_list(args):
             continue
         if not args.all_repos and not board.here(ticket["repo"]):  # its claims and PRs are another repository's
             continue
-        with_claims(config, ticket, claim_map.get(ticket["number"], []), keep_sha=args.owners)
+        with_claims(config, ticket, claim_map.get(ticket["number"], []), with_owners=args.owners)
         ticket["open_prs"] = sorted(with_prs.get(ticket["number"], []))
         rows.append(ticket)
-    if args.owners:
-        claimed = [c for t in rows for c in t["claims"]]
-        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-            for claim, owner in zip(claimed, pool.map(lambda c: claim_owner(config, c["sha"]), claimed)):
-                claim.update(owner)
-        for claim in claimed:
-            claim.pop("sha")
     emit(rows)
 
 
@@ -1831,15 +1836,14 @@ def op_claim(args):
         who = ", ".join(ticket["assignees"])
         emit({"number": args.number, "phase": phase, "taken": True, "agent": who, "assigned": True})
         raise Failure(f"{args.number} is assigned to {who}, not to {board.me()}", EXIT_TAKEN)
-    ref = f"refs/{CLAIM_NAMESPACE}/{args.number}/{phase}"
     agent = agent_id(args.agent)
-    held = next((c for c in claims(config, args.number) if c["phase"] == phase), None)
-    if held:  # before the state check, so a loser learns who holds it; leaves no commit behind
-        owner = claim_owner(config, held["sha"])
-        if owner["agent"] == agent:  # a retry by the holder: still yours
-            emit({"number": args.number, "phase": phase, "taken": False, "agent": agent, "since": owner["since"], "already": True})
+    held = claims(config, args.number)
+    same = next((c for c in held if c["phase"] == phase), None)
+    if same:  # before the state check, so a loser learns who holds it
+        if same["agent"] == agent and same["account"] == board.account():  # a retry by the holder: still yours
+            emit({"number": args.number, "phase": phase, "taken": False, "agent": agent, "since": same["since"], "already": True})
             return
-        taken(config, args.number, phase, held["sha"])
+        taken(args.number, same)
     if ticket["state"] not in CLAIM_FROM[phase]:
         where = ticket["state"] or f"in column {ticket['column']!r}"
         raise Failure(f"{args.number} is {where}, {phase} needs {sorted(CLAIM_FROM[phase])}", EXIT_WRONG_STATE)
@@ -1852,67 +1856,51 @@ def op_claim(args):
                 f"{args.number} is blocked by {', '.join(blockers)} (open) — land {'it' if len(blockers) == 1 else 'them'}"
                 " first, or claim with --blocked-ok to code it anyway", EXIT_WRONG_STATE,
             )
-    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # Both phases claim from `todo` and `grilled`: there the ticket takes one holder whatever the phase, which Plane
+    # checks under the claim's own lock (`exclusive`).
+    exclusive = ticket["state"] in ("todo", "grilled")
     # The winner assigns its account, so others see the ticket reserved. Recorded in the claim so `release` gives
-    # back only an assignment this claim made. `account:` names the claimer whatever happens, so the review hook
-    # can assign the round's dev to a ticket left unassigned.
+    # back only an assignment this claim made; Plane records the claimer's account, so the review hook can assign
+    # the round's dev to a ticket left unassigned.
     login = board.me()
     assigning = not ticket["mine"]
-    trailer = f"assigned: {login}\n" if assigning else ""
-    commit = rest("POST", f"repos/{config['repo']}/git/commits", {
-        "message": f"lb-claim {phase} {args.number}\n\nagent: {agent}\nclaimed: {now}\naccount: {board.account()}\n{trailer}",
-        "tree": claim_tree(config),
-        "parents": [],
-    })
-    code, data = rest("POST", f"repos/{config['repo']}/git/refs", {"ref": ref, "sha": commit["sha"]}, check=False)
-    if code != 0:
-        if (data or {}).get("message") != "Reference already exists":
-            raise Failure(f"could not create claim ref {ref}: {(data or {}).get('message', 'unknown error')}")
-        existing = rest("GET", f"repos/{config['repo']}/git/ref/{ref[len('refs/'):]}")
-        taken(config, args.number, phase, existing["object"]["sha"])
-    if ticket["state"] in ("todo", "grilled"):
-        # Both phases claim from `todo` and `grilled` on two refs, so the ref alone isn't the lock. Checked after
-        # creating ours: of two racers, the later checker always sees the other one. Two simultaneous checkers can
-        # both back off: never two winners, at worst none (claim again later).
-        other = next((c for c in claims(config, args.number) if c["phase"] != phase), None)
-        if other:
-            rest("DELETE", f"repos/{config['repo']}/git/{ref}", check=False)
-            taken(config, args.number, other["phase"], other["sha"])
+    row = board.api("POST", claims_path(config, ticket["item_id"]), {
+        "phase": phase, "agent": agent, "exclusive": exclusive, "metadata": {"assigned": login} if assigning else {},
+    }, accept=(409,))
+    if "claim" in row:  # 409: another holder won, maybe on another phase
+        taken(args.number, plane_claim(config, row["claim"]))
+    claim = plane_claim(config, row)
     try:
         board.set_state(ticket, phase)
         board.adopt(ticket)
-    except BaseException:  # a lock on a card that never moved misleads everyone: give the ref back
-        rest("DELETE", f"repos/{config['repo']}/git/{ref}", check=False)
+    except BaseException:  # a lock on a card that never moved misleads everyone: give it back
+        release_claim(config, claim)
         raise
     if assigning and not board.assign(args.number, login):
         note(f"warning: claim held, but could not assign {login} to {args.number}")
-    board.comment(args.number, f"🔒 **{phase}** — `{agent}` · {now}")
-    emit({"number": args.number, "phase": phase, "taken": False, "agent": agent, "since": now})
+    board.comment(args.number, f"🔒 **{phase}** — `{agent}` · {claim['since']}")
+    emit({"number": args.number, "phase": phase, "taken": False, "agent": agent, "since": claim["since"]})
 
 
-def taken(config, number, phase, sha):
-    owner = claim_owner(config, sha)
-    emit({"number": number, "phase": phase, "taken": True, **owner})
-    raise Failure(f"{number} {phase} already claimed by {owner['agent']} since {owner['since']}", EXIT_TAKEN)
+def taken(number, claim):
+    emit({"number": number, "phase": claim["phase"], "taken": True, "agent": claim["agent"], "since": claim["since"]})
+    raise Failure(f"{number} {claim['phase']} already claimed by {claim['agent']} since {claim['since']}", EXIT_TAKEN)
 
 
 def op_release(args):
     board = open_board()
     config = board.config
-    ref = f"{CLAIM_NAMESPACE}/{args.number}/{args.phase}"
     held = next((c for c in claims(config, args.number) if c["phase"] == args.phase), None)
-    assigned = claim_fields(config, held["sha"]).get("assigned") if held else None
-    code, data = rest("DELETE", f"repos/{config['repo']}/git/refs/{ref}", check=False)
-    if code != 0 and held:  # the ref is there but stays: never reset a card whose lock is still held
-        raise Failure(f"could not release {ref}: {(data or {}).get('message', 'gh api failed')}")
-    if code == 0 and assigned:  # undo only the assignment this claim made; a human's stays
-        board.unassign(args.number, assigned)
+    if held:
+        release_claim(config, held)  # raises when it stays: never reset a card whose lock is still held
+        if held["assigned"]:  # undo only the assignment this claim made; a human's stays
+            board.unassign(args.number, held["assigned"])
     if args.reset_to:
         board.set_state(find(board, args.number, with_owners=False), args.reset_to)
     reason = f" — {args.reason}" if args.reason else ""
     target = f", back to **{args.reset_to}**" if args.reset_to else ""
     board.comment(args.number, f"🔓 **{args.phase}** released{target}{reason}")
-    emit({"number": args.number, "phase": args.phase, "released": code == 0, "state": args.reset_to})
+    emit({"number": args.number, "phase": args.phase, "released": held is not None, "state": args.reset_to})
 
 
 def op_cancel(args):
@@ -2015,10 +2003,10 @@ def op_claims(args):
     now = dt.datetime.now(dt.timezone.utc)
 
     def row(number, claim):
-        owner = claim_owner(config, claim["sha"])
+        owner = {"agent": claim["agent"], "since": claim["since"]}
         heads = [rest("GET", f"repos/{config['repo']}/git/commits/{sha}")["committer"]["date"]
                  for sha in branches.get(number, {}).values()]
-        latest = max([owner["since"], *heads])
+        latest = max([owner["since"], *(utc(h) for h in heads)])
         age = now - dt.datetime.fromisoformat(latest.replace("Z", "+00:00"))
         return {
             "number": number,
@@ -2036,7 +2024,7 @@ def op_claims(args):
 
 def op_whoami(args):
     """`login` = Plane account (claims assign it, `reserved` compares it); `vcs_login` = the GitHub account writing
-    claim refs, branches and PRs."""
+    branches and PRs."""
     emit({"agent": agent_id(args.agent), "login": open_board().me(), "vcs_login": viewer_login()})
 
 
@@ -2066,11 +2054,10 @@ def op_check(args):
 def claimer(config, number, phases):
     """Board account of the first claim held among <phases>: the dev whose round moves the ticket. Read before the
     hook drops the claim."""
-    held = {c["phase"]: c["sha"] for c in claims(config, number)}
+    held = {c["phase"]: c for c in claims(config, number)}
     for phase in (p for p in phases if p in held):
-        fields = claim_fields(config, held[phase])
-        if fields.get("account") or fields.get("assigned"):
-            return fields.get("account") or fields.get("assigned")
+        if held[phase]["account"] or held[phase]["assigned"]:
+            return held[phase]["account"] or held[phase]["assigned"]
     return None
 
 
@@ -2505,11 +2492,10 @@ def board_check(board):
 
     def stale(number, claim):
         """(agent, hours) of a claim with nothing new for `hours`: age = newest of claim and branch head commits."""
-        fields = claim_fields(config, claim["sha"])
-        dates = [fields["date"]] + [rest("GET", f"repos/{config['repo']}/git/commits/{sha}")["committer"]["date"]
+        dates = [claim["since"]] + [utc(rest("GET", f"repos/{config['repo']}/git/commits/{sha}")["committer"]["date"])
                                     for sha in branches.get(number, {}).values()]
         age = int((now - dt.datetime.fromisoformat(max(dates).replace("Z", "+00:00"))).total_seconds() // 3600)
-        return (fields.get("agent", "?"), age) if age >= hours else None
+        return (claim["agent"], age) if age >= hours else None
 
     found = []
     for key, state in active:
