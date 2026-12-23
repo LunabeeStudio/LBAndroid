@@ -9,7 +9,7 @@ dependencies = ["devkit"]
 dev = "lbandroid.cli:dev"
 
 [tool.uv.sources]
-devkit = { git = "ssh://git@github.com/LunabeeStudio/lb-cli", subdirectory = "devkit", tag = "devkit-v1.0.0" }
+devkit = { git = "ssh://git@github.com/LunabeeStudio/lb-cli", subdirectory = "devkit", tag = "devkit-v2.1.0" }
 
 [build-system]
 requires = ["hatchling"]

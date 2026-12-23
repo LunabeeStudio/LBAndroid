@@ -22,7 +22,7 @@ addModule(":loading-checks", File("common/loading/loading-compose/checks"), "loa
 
 def test_verbs():
     assert command_names(dev.app) == {
-        *("android", "ios", "web", "build", "devices", "logs", "stop", "clear"),
+        *("android", "ios", "web", "build", "devices", "logs", "stop", "clear", "uninstall"),
         *("lint", "test", "gradle", "doctor", "publish-local"),
     }
 
